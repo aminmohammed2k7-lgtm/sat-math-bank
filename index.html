@@ -252,12 +252,9 @@ table.t tr.click:hover{background:var(--bg2)}
 .spr{margin:10px 0 18px}.spr label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
 .spr input{width:100%;max-width:340px;font:600 22px var(--sans);padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
 .spr input:disabled{opacity:.85}
-#calc-panel{flex-basis:32%}
 .choice{min-height:46px;padding:8px 14px}
 .choices{max-width:520px}
 @media (max-width:820px){
-  #calc-panel{position:fixed;inset:0;z-index:1500;height:auto;flex:none;width:100%;border:none;background:var(--bg)}
-  #calc-panel header{padding:12px 14px}
   #pane-passage{padding:8px 6px;overflow-x:auto!important}
   #pane-passage .fig{width:max(100%,680px)!important;max-width:none!important}
   .mhint{display:block!important}
@@ -422,11 +419,11 @@ function grade(q,p){
 }
 
 /* ---------- persistence ---------- */
-const LS='bbmath1:';
+const LS='bbmath2:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
-let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:58,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false},load('settings',{}));
+let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false},load('settings',{}));
 let SET=load('set',null);       // active (ungraded) set
 let LAST=load('last',null);     // last graded set
 const saveP=()=>save('prog',PR), saveS=()=>save('settings',ST);
