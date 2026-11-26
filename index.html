@@ -169,6 +169,12 @@ span.ah.hasnote{box-shadow:0 2px 0 0 #e8710a}
 #calc-panel header{background:#1b1b1f;color:#fff;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
 #calc-panel header button{background:none;border:none;color:#fff;font-size:20px}
 #calc-host{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--muted);font-size:14px}
+#calc-divider{display:none;flex:0 0 8px;background:var(--border2);cursor:col-resize;touch-action:none;user-select:none;-webkit-user-select:none;z-index:2}
+#calc-panel.open + #calc-divider{display:block}
+#calc-divider:hover,#calc-divider.drag{background:var(--accent)}
+body.calc-dragging{cursor:col-resize;user-select:none;-webkit-user-select:none}
+body.calc-dragging iframe,body.calc-dragging canvas,body.calc-dragging #calc-host{pointer-events:none!important}
+
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:2000;padding:12px}
 .modal-bg.open{display:flex}
 .modal{background:var(--card);color:var(--text);border-radius:14px;width:100%;max-width:640px;max-height:88vh;overflow:auto;padding:22px;position:relative;box-shadow:var(--shadow)}
@@ -213,7 +219,8 @@ table.t tr.click:hover{background:var(--bg2)}
   #pane-passage,#pane-question{flex:none;overflow:visible;min-width:0;padding:16px 14px;border-right:none}
   #pane-passage{border-bottom:8px solid var(--border2);font-size:16px}
   #pane-question{padding-bottom:40px}
-  #divider{display:none}
+  #divider,#calc-divider{display:none}
+  #calc-panel.open + #calc-divider{display:none}
   #calc-panel{flex:none;height:55vh;border-right:none;border-bottom:1px solid var(--border);min-width:0}
   .qbottom{height:64px;gap:6px;grid-template-columns:auto 1fr auto}
   .pill{padding:8px 12px;font-size:13px}
@@ -290,6 +297,7 @@ table.t tr.click:hover{background:var(--bg2)}
   </header>
   <div class="qmain" id="qmain">
     <div id="calc-panel"><header><span>Desmos Graphing Calculator</span><button id="calc-x" aria-label="Close calculator">×</button></header><div id="calc-host"></div></div>
+    <div id="calc-divider" role="separator" aria-orientation="vertical" title="Drag to resize calculator"></div>
     <div class="pane" id="pane-passage"><div id="p-fig"></div><div class="mhint">Swipe the image sideways, pinch to zoom, or tap Zoom for full size.</div></div>
     <div id="divider" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
     <div class="pane" id="pane-question">
@@ -739,7 +747,7 @@ function loadCalc(){
   if(calcLoading)return;calcLoading=true;$('calc-host').innerHTML='<p>Loading Desmos…</p>';
   const s=document.createElement('script');s.src=DESMOS;s.onload=()=>{calcLoading=false;initCalc();};s.onerror=()=>{s.remove();calcFail();};document.head.appendChild(s);
 }
-$('t-calc').onclick=()=>{const o=$('calc-panel').classList.toggle('open');$('t-calc').classList.toggle('active',o);if(o)loadCalc();};
+$('t-calc').onclick=()=>{const o=$('calc-panel').classList.toggle('open');$('t-calc').classList.toggle('active',o);if(o){loadCalc();requestAnimationFrame(()=>{if(calcObj&&calcObj.resize)try{calcObj.resize();}catch(e){}});}};
 $('calc-x').onclick=()=>{$('calc-panel').classList.remove('open');$('t-calc').classList.remove('active');};
 
 /* ---------- more / original / settings ---------- */
@@ -777,10 +785,47 @@ function renderSettings(){
   $('se-imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.prog){PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},d.prog);saveP();}if(d.settings){ST=Object.assign(ST,d.settings);saveS();}if(d.last){LAST=d.last;saveLast();}regrade();applyTheme();renderSettings();toast('Progress imported');}catch(x){toast('Invalid file');}};r.readAsText(f);};
 }
 
+
+/* ---------- desmos panel resize ---------- */
+(function(){
+  const d=$('calc-divider'), p=$('calc-panel'), q=$('qmain');
+  if(!d||!p||!q)return;
+  const KEY=LS+'calcW', DEF=38;
+  let w=DEF, on=false, raf=0;
+  try{const v=+localStorage.getItem(KEY); if(v>=25&&v<=75)w=v;}catch(e){}
+  const stacked=()=>window.matchMedia('(max-width:820px)').matches;
+  function resizeCalc(){ if(calcObj&&calcObj.resize)try{calcObj.resize();}catch(e){} }
+  function apply(pct,doSave){
+    w=Math.max(25,Math.min(75,pct));
+    p.style.flexBasis=stacked()?'':w+'%';
+    if(doSave){try{localStorage.setItem(KEY,String(Math.round(w)));}catch(e){}}
+    if(raf)cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(resizeCalc);
+  }
+  apply(w,false);
+  d.addEventListener('pointerdown',e=>{
+    if(stacked()||!p.classList.contains('open'))return;
+    on=true; d.classList.add('drag'); document.body.classList.add('calc-dragging');
+    try{d.setPointerCapture(e.pointerId);}catch(x){} e.preventDefault();
+  });
+  d.addEventListener('pointermove',e=>{
+    if(!on)return;
+    const r=q.getBoundingClientRect();
+    apply(100*(e.clientX-r.left)/r.width,false);
+  });
+  const end=e=>{
+    if(!on)return; on=false; d.classList.remove('drag'); document.body.classList.remove('calc-dragging');
+    apply(w,true);
+  };
+  d.addEventListener('pointerup',end); d.addEventListener('pointercancel',end);
+  d.addEventListener('lostpointercapture',end);
+  d.addEventListener('dblclick',()=>{ if(stacked())return; apply(DEF,true); });
+  window.addEventListener('resize',()=>apply(w,false));
+})();
 /* ---------- divider ---------- */
 (function(){const d=$('divider');let on=false;
   d.addEventListener('pointerdown',e=>{on=true;d.classList.add('drag');d.setPointerCapture(e.pointerId);e.preventDefault();});
-  d.addEventListener('pointermove',e=>{if(!on)return;const r=$('qmain').getBoundingClientRect();const left=$('calc-panel').classList.contains('open')?$('calc-panel').offsetWidth:0;const pct=Math.max(25,Math.min(75,100*(e.clientX-r.left-left)/(r.width-left)));$('pane-passage').style.flexBasis=pct+'%';ST.split=Math.round(pct);});
+  d.addEventListener('pointermove',e=>{if(!on)return;const r=$('qmain').getBoundingClientRect();const cd=$('calc-divider');const left=$('calc-panel').classList.contains('open')?$('calc-panel').offsetWidth+(cd&&cd.offsetWidth||0):0;const pct=Math.max(25,Math.min(75,100*(e.clientX-r.left-left)/(r.width-left)));$('pane-passage').style.flexBasis=pct+'%';ST.split=Math.round(pct);});
   const end=()=>{if(on){on=false;d.classList.remove('drag');saveS();}};d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end);
   d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ST.split=Math.max(25,Math.min(75,ST.split+(e.key==='ArrowLeft'?-3:3)));$('pane-passage').style.flexBasis=ST.split+'%';saveS();}});d.tabIndex=0;
 })();
