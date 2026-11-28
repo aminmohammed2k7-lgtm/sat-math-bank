@@ -428,6 +428,9 @@ function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v)
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
 let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false},load('settings',{}));
+(function(){const OLD=["2026 Nov Full", "Advanced set 10[@sat_800]", "AlbertSAT 2026 MATH NOVEMBER PRED", "AlbertSAT 2026 OCT INT MATH M1 M2", "AlbertSAT 2026 October MATH + VERB", "AlbertSAT US MATH M1+M2", "AlbertSAT US VER 2026 SEPT", "AlbertSAT_Full_Practice_Test", "AlbertSAT_Test2_Full_Practice_Test", "Booster test 1 @sat_800", "Copy of new_math_questions_only", "EliteXSAT-November-2026-Prediction", "FlashSAT-November-2026-Form-A", "FlashSAT-November-2026-Form-B", "Geometry and trigonimetry selection by Mr.Yokubjon[@sat_800]", "Hard SAT 150 Questions (1)", "June Prediction", "JuneCollection", "Lesson 19 test", "Lesson 20 test", "Marathon 4.0 Sample Webinar", "Masters set 1", "MiniSET_1[@sat_800]", "Planck set 1 by Mr.Yokubjon[@sat_800]_2edit", "ProTest1_Mr.Yokubjon", "Sprint Day 1_edited", "Training_set_5[@sat_800]", "sphere cylinder"];
+  const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
+  ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
 let SET=load('set',null);       // active (ungraded) set
 let LAST=load('last',null);     // last graded set
 const saveP=()=>save('prog',PR), saveS=()=>save('settings',ST);
