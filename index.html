@@ -750,8 +750,8 @@ function annList(){return [];}
 
 /* ---------- Desmos calculator (only external dependency, loaded on demand) ---------- */
 let calcObj=null,calcLoading=false;
-const DESMOS='https://www.desmos.com/api/v1.9/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6';
-function initCalc(){const host=$('calc-host');host.style.display='block';host.style.padding='0';host.innerHTML='';try{const fine=window.matchMedia('(pointer: fine)').matches;calcObj=window.Desmos.GraphingCalculator(host,{expressions:true,expressionsCollapsed:false,keypad:!fine});}catch(e){calcFail();}}
+const DESMOS='https://www.desmos.com/api/v1.11/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6';
+function initCalc(){const host=$('calc-host');host.style.display='block';host.style.padding='0';host.innerHTML='';try{const fine=window.matchMedia('(pointer: fine)').matches;calcObj=window.Desmos.GraphingCalculator(host,{expressions:true,expressionsCollapsed:false,keypad:!fine,regressionTemplates:true});}catch(e){calcFail();}}
 function calcFail(){calcLoading=false;const host=$('calc-host');host.style.display='flex';host.style.padding='16px';host.innerHTML='<div><p><b>The calculator needs an internet connection.</b></p><p style="margin:8px 0">Everything else works offline.</p><button class="btn" id="calc-retry">Try again</button></div>';$('calc-retry').onclick=loadCalc;}
 function loadCalc(){
   if(window.Desmos){if(!calcObj)initCalc();return;}
