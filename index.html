@@ -300,6 +300,7 @@ table.t tr.click:hover{background:var(--bg2)}
     <h2>Source</h2><div class="chips" id="f-src"></div>
     <h2>Difficulty</h2><div class="chips" id="f-df"></div>
     <label class="toggle"><input type="checkbox" id="f-key"> Only questions that already have an answer key (hide “Answer coming soon”)</label>
+    <label class="toggle"><input type="checkbox" id="f-noex"> No explanation yet</label>
     <div class="startbar">
       <button class="btn primary lg" id="h-start">Start practice set</button>
       <button class="btn lg" id="h-start-wrong">Practise wrong answers</button>
@@ -405,7 +406,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div></div>
 <div class="pop" id="pop" style="display:none"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=6"></script>
+<script src="bluebook_math_v1_data/bank.js?v=7"></script>
 <script>
 (function(){
 'use strict';
@@ -442,7 +443,7 @@ const LS='bbmath2:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
-let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false},load('settings',{}));
+let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,noex:false},load('settings',{}));
 (function(){const OLD=["2026 Nov Full", "Advanced set 10[@sat_800]", "AlbertSAT 2026 MATH NOVEMBER PRED", "AlbertSAT 2026 OCT INT MATH M1 M2", "AlbertSAT 2026 October MATH + VERB", "AlbertSAT US MATH M1+M2", "AlbertSAT US VER 2026 SEPT", "AlbertSAT_Full_Practice_Test", "AlbertSAT_Test2_Full_Practice_Test", "Booster test 1 @sat_800", "Copy of new_math_questions_only", "EliteXSAT-November-2026-Prediction", "FlashSAT-November-2026-Form-A", "FlashSAT-November-2026-Form-B", "Geometry and trigonimetry selection by Mr.Yokubjon[@sat_800]", "Hard SAT 150 Questions (1)", "June Prediction", "JuneCollection", "Lesson 19 test", "Lesson 20 test", "Marathon 4.0 Sample Webinar", "Masters set 1", "MiniSET_1[@sat_800]", "Planck set 1 by Mr.Yokubjon[@sat_800]_2edit", "ProTest1_Mr.Yokubjon", "Sprint Day 1_edited", "Training_set_5[@sat_800]", "sphere cylinder"];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
   ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
@@ -479,9 +480,10 @@ function applyTheme(){document.body.classList.toggle('dark',!!ST.dark);document.
   $('pane-passage').style.flexBasis=(window.innerWidth>820?ST.split+'%':'');}
 
 /* ---------- pool ---------- */
+function hasEx(q){return !!(q.ex&&String(q.ex).trim());}
 function eligibleFor(flt,skipIds){
   const sk=new Set(flt.skills),sr=new Set(flt.src),df=new Set(flt.df);
-  return BANK.filter(q=>!PR.mastered[q.id]&&q.sk.some(x=>sk.has(x))&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||q.a)&&!(skipIds&&skipIds.has(q.id)));
+  return BANK.filter(q=>!PR.mastered[q.id]&&q.sk.some(x=>sk.has(x))&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||q.a)&&(!flt.noex||!hasEx(q))&&!(skipIds&&skipIds.has(q.id)));
 }
 function pickNext(set){
   const used=new Set(set.items.map(i=>i.id));
@@ -495,12 +497,12 @@ function pickNext(set){
 }
 
 /* ---------- HOME ---------- */
-function curFlt(){return {skills:ST.skills,src:ST.src,df:ST.df,key:ST.key};}
+function curFlt(){return {skills:ST.skills,src:ST.src,df:ST.df,key:ST.key,noex:!!ST.noex};}
 function renderHome(){
   const flt=curFlt();
   // counts per skill respect source/difficulty/key filters and exclude mastered
   const cnt={}; const sr=new Set(ST.src),df=new Set(ST.df);
-  BANK.forEach(q=>{if(!PR.mastered[q.id]&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||q.a))q.sk.forEach(x=>{cnt[x]=(cnt[x]||0)+1;});});
+  BANK.forEach(q=>{if(!PR.mastered[q.id]&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||q.a)&&(!ST.noex||!hasEx(q)))q.sk.forEach(x=>{cnt[x]=(cnt[x]||0)+1;});});
   let h='';
   DOMS.forEach(([d,sks])=>{
     const have=sks.filter(s=>BANK.some(q=>q.sk.includes(s))); if(!have.length)return;
@@ -513,9 +515,11 @@ function renderHome(){
   const dc={};BANK.forEach(q=>{dc[q.df]=(dc[q.df]||0)+1;});
   $('f-df').innerHTML=DFS.map(s=>'<button class="chip'+(ST.df.includes(s)?' on':'')+'" data-df="'+s+'" aria-pressed="'+ST.df.includes(s)+'">'+s+' <small>'+(dc[s]||0)+'</small></button>').join('');
   $('f-key').checked=!!ST.key;
+  $('f-noex').checked=!!ST.noex;
   const pool=eligibleFor(flt);
   const nk=pool.filter(q=>!q.a).length;
-  $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+' · '+Object.keys(PR.mastered).length+' mastered';
+  const nx=pool.filter(q=>!hasEx(q)).length;
+  $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+(!ST.noex&&nx?' · '+nx+' with no explanation yet':'')+' · '+Object.keys(PR.mastered).length+' mastered';
   $('h-start').disabled=!pool.length;
   const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).length;
   $('h-wrong-n').textContent=wn;$('h-wrong-n').style.display=wn?'':'none';
@@ -543,6 +547,7 @@ $('home').addEventListener('click',e=>{
   else return;
   saveS();renderHome();});
 $('f-key').onchange=e=>{ST.key=e.target.checked;saveS();renderHome();};
+$('f-noex').onchange=e=>{ST.noex=e.target.checked;saveS();renderHome();};
 $('h-theme').onclick=()=>{ST.dark=!ST.dark;saveS();applyTheme();};
 $('h-stats').onclick=()=>{renderStats();show('stats');};
 $('h-wrong').onclick=()=>{renderWrong();show('wrong');};
