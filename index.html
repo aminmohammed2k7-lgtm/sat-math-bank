@@ -138,6 +138,21 @@ body.dark .markbtn.on{color:#fbbf24}
 .review .row{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px}
 .review .soon{display:inline-block;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:2px 10px;font-weight:700}
 .review .ex{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.explain{margin-top:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-family:var(--sans);font-size:13px;line-height:1.5}
+.review > .explain{margin-top:10px}
+.explain summary{cursor:pointer;padding:8px 12px;font-weight:700;font-size:13px;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+.explain summary::-webkit-details-marker{display:none}
+.explain summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-right:2px}
+.explain[open] summary::before{transform:rotate(45deg);margin-top:-2px}
+.explain .exbody{padding:0 12px 10px;border-top:1px solid var(--border)}
+.explain .exbody p{margin:8px 0 0}
+.explain .cn{margin:8px 0 0;padding:0;list-style:none}
+.explain .cn li{margin:5px 0 0;color:var(--muted)}
+.explain .cn li.okc{color:var(--text)}
+.explain .cn li.okc b{color:var(--ok)}
+.choice .cnote{display:block;font-family:var(--sans);font-size:12px;line-height:1.4;color:var(--muted);margin:4px 0 0;font-weight:400}
+.choice.ok .cnote{color:var(--text)}
+
 .qbottom{height:72px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:0 20px;border-top:1px solid var(--border);background:var(--bg)}
 .qb-left{display:flex;gap:8px;align-items:center}
 .qb-right{display:flex;gap:10px;justify-content:flex-end}
@@ -554,6 +569,20 @@ function blockHTML(b){
   if(/^Notes:?$/.test(b))return '<p class="lbl">Notes</p>';
   return '<p>'+b+'</p>';
 }
+
+function hasExplain(q){return !!(q.ex||(q.cn&&LET.split('').some(L=>q.cn[L])));}
+function explainBlock(q,open){
+  if(!hasExplain(q))return '';
+  let h='<details class="explain"'+(open?' open':'')+'><summary>Explanation</summary><div class="exbody">';
+  if(q.ex)h+='<p>'+esc(q.ex)+'</p>';
+  if(q.cn){
+    const notes=LET.split('').filter(L=>q.cn[L]);
+    if(notes.length){h+='<ul class="cn">';notes.forEach(L=>{h+='<li'+(q.a&&L===q.a?' class="okc"':'')+'><b>'+L+'.</b> '+esc(q.cn[L])+'</li>';});h+='</ul>';}
+  }
+  return h+'</div></details>';
+}
+function choiceNote(q,i){const L=LET[i];return (q.cn&&q.cn[L])?'<div class="cnote">'+esc(q.cn[L])+'</div>':'';}
+
 function renderQ(keep){
   const it=curItem(),q=BY[it.id];if(!q){return;}
   const rev=V.review;
@@ -577,7 +606,7 @@ function renderQ(keep){
     if(rev){cls=cls.replace(' sel','');const isA=q.a&&L===q.a,isP=it.pick===L;
       if(isA)cls+=' ok';if(isP&&q.a&&!isA)cls+=' bad';if(isP&&!q.a)cls+=' sel';
       rt=(isA&&isP)?'<span class="rt">Correct · your answer</span>':isA?'<span class="rt">Correct</span>':isP?'<span class="rt">Your answer</span>':'';}
-    return '<div class="'+cls+'" role="radio" aria-checked="'+(it.pick===L)+'" tabindex="0" data-i="'+i+'"><span class="bubble">'+L+'</span><span class="ctext"></span>'+rt+
+    return '<div class="'+cls+'" role="radio" aria-checked="'+(it.pick===L)+'" tabindex="0" data-i="'+i+'"><span class="bubble">'+L+'</span><span class="ctext">'+(rev?choiceNote(q,i):'')+'</span>'+rt+
       (rev?'':'<button class="xo" data-xo="'+i+'" aria-label="Cross out choice '+L+'" tabindex="-1">'+L+'</button><button class="undo" data-undo="'+i+'" aria-label="Undo cross-out of choice '+L+'">Undo</button>')+'</div>';}).join(''):'';
   if(sp){$('spr-in').value=(q.ty==='spr'||!isL)?(it.pick||''):'';$('spr-in').disabled=rev;
     $('spr-lbl').textContent=q.ty==='spr'?'Student-produced response: type your answer':'No answer key yet. If this question has no choices, type your answer here instead';}
@@ -594,8 +623,12 @@ function renderQ(keep){
     let r='<div class="row"><span><b>Your answer:</b> '+yours+'</span><span><b>Correct answer:</b> '+(q.a?'<span class="pillok">'+esc(q.ad||q.a)+'</span>'+(q.unc?' <span class="pillwarn">(unconfirmed key)</span>':''):'<span class="soon">Answer coming soon</span>')+'</span><span><b>Time:</b> '+(it.t?fmt(it.t):'—')+'</span></div>';
     if(q.a&&it.pick){r+='<div>'+(g?'<span class="pillok">✓ Correct</span>':'<span class="pillbad">✗ Incorrect</span>')+'</div>';}
     else if(!q.a&&it.pick){r+='<div class="sub">Not graded: there is no answer key for this question yet.</div>';}
+    r+=explainBlock(q,true);
     r+='<div class="ex"><b>Source:</b> '+esc(q.tag)+'<br><b>Skills:</b> '+esc(q.sk.join(' · '))+(q.nt?'<br><b>Note:</b> '+esc(q.nt):'')+'</div>';
     rb.innerHTML=r;rb.classList.remove('hidden');
+  }else if(it.pick&&hasExplain(q)){
+    const wasOpen=!!rb.querySelector('details.explain')?.open;
+    rb.innerHTML=explainBlock(q,wasOpen);rb.classList.remove('hidden');
   }else{rb.classList.add('hidden');rb.innerHTML='';}
   // bottom bar
   const n=V.set.items.length;
@@ -613,7 +646,11 @@ function renderQ(keep){
 }
 $('spr-in').addEventListener('input',e=>{if(!V||V.review)return;const it=curItem(),q=BY[it.id];const v=e.target.value.trim();it.pick=v||null;
   if(q.ty==='none')document.querySelectorAll('#q-choices .choice.sel').forEach(c=>c.classList.remove('sel'));
-  PR.seen[q.id]=1;saveSet();});
+  PR.seen[q.id]=1;saveSet();
+  const rb=$('q-review');
+  if(it.pick&&hasExplain(q)){const wasOpen=!!rb.querySelector('details.explain')?.open;rb.innerHTML=explainBlock(q,wasOpen);rb.classList.remove('hidden');}
+  else{rb.classList.add('hidden');rb.innerHTML='';}
+});
 /* choices */
 $('q-choices').addEventListener('click',e=>{
   if(V.review)return;
