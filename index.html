@@ -304,6 +304,7 @@ table.t tr.click:hover{background:var(--bg2)}
     <div class="brand"><i></i><span>Bluebook Math Bank</span></div>
     <div class="spacer"></div>
     <button class="btn" id="h-wrong">Wrong answers <span class="count" id="h-wrong-n">0</span></button>
+    <button class="btn" id="h-marked">Marked <span class="count" id="h-marked-n">0</span></button>
     <button class="btn" id="h-stats">Stats</button>
     <button class="btn" id="h-set">Settings</button>
     <button class="btn" id="h-theme" aria-label="Toggle dark mode">Dark</button>
@@ -321,6 +322,7 @@ table.t tr.click:hover{background:var(--bg2)}
       <button class="btn primary lg" id="h-start">Start practice set</button>
       <button class="btn lg" id="h-timed">20 Random · 40 min</button>
       <button class="btn lg" id="h-start-wrong">Practise wrong answers</button>
+      <button class="btn lg" id="h-start-marked">Practise marked</button>
       <span class="avail" id="h-avail"></span>
     </div>
   </div></div>
@@ -376,6 +378,13 @@ table.t tr.click:hover{background:var(--bg2)}
   <div class="scroll"><div class="wrap" id="w-body"></div></div>
 </section>
 
+<!-- ============ MARKED ============ -->
+<section id="marked" class="screen" aria-label="Marked questions">
+  <header class="topbar"><div class="brand"><i></i><span>Marked questions</span></div><div class="spacer"></div><button class="btn primary" id="mk-practice">Practise these</button><button class="btn" id="mk-home">Home</button></header>
+  <div class="scroll"><div class="wrap" id="mk-body"></div></div>
+</section>
+
+
 <!-- ============ STATS ============ -->
 <section id="stats" class="screen" aria-label="Statistics">
   <header class="topbar"><div class="brand"><i></i><span>Stats</span></div><div class="spacer"></div><button class="btn" id="s-home">Home</button></header>
@@ -429,7 +438,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=11"></script>
+<script src="bluebook_math_v1_data/bank.js?v=12"></script>
 <script>
 (function(){
 'use strict';
@@ -465,7 +474,7 @@ function grade(q,p){
 const LS='bbmath2:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
-let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
+let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},load('prog',{}));
 let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true},load('settings',{}));
 (function(){const OLD=["2026 Nov Full", "Advanced set 10[@sat_800]", "AlbertSAT 2026 MATH NOVEMBER PRED", "AlbertSAT 2026 OCT INT MATH M1 M2", "AlbertSAT 2026 October MATH + VERB", "AlbertSAT US MATH M1+M2", "AlbertSAT US VER 2026 SEPT", "AlbertSAT_Full_Practice_Test", "AlbertSAT_Test2_Full_Practice_Test", "Booster test 1 @sat_800", "Copy of new_math_questions_only", "EliteXSAT-November-2026-Prediction", "FlashSAT-November-2026-Form-A", "FlashSAT-November-2026-Form-B", "Geometry and trigonimetry selection by Mr.Yokubjon[@sat_800]", "Hard SAT 150 Questions (1)", "June Prediction", "JuneCollection", "Lesson 19 test", "Lesson 20 test", "Marathon 4.0 Sample Webinar", "Masters set 1", "MiniSET_1[@sat_800]", "Planck set 1 by Mr.Yokubjon[@sat_800]_2edit", "ProTest1_Mr.Yokubjon", "Sprint Day 1_edited", "Training_set_5[@sat_800]", "sphere cylinder"];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
@@ -506,6 +515,14 @@ function applyTheme(){document.body.classList.toggle('dark',!!ST.dark);document.
   $('pane-passage').style.flexBasis=(window.innerWidth>820?ST.split+'%':'');
   applyClock();}
 function hasKey(q){return !!(q&&q.a&&String(q.a).trim());}
+
+function canonId(id){if(BY[id])return id;const n=+id;if(id!==''&&id!=null&&!isNaN(n)&&BY[n])return n;return id;}
+function markedEntry(id){const m=PR.marked||{};if(m[id])return m[id];if(m[String(id)])return m[String(id)];const n=+id;if(id!==''&&!isNaN(n)&&m[n])return m[n];}
+function isMarked(id){return !!markedEntry(id);}
+function markedIds(){const seen=new Set();return Object.keys(PR.marked||{}).map(canonId).filter(id=>{if(!BY[id]||seen.has(String(id)))return false;seen.add(String(id));return true;}).sort((a,b)=>((markedEntry(b)||{}).ts||0)-((markedEntry(a)||{}).ts||0));}
+function setMarked(id,on){if(!PR.marked)PR.marked={};id=canonId(id);if(on)PR.marked[id]={ts:Date.now()};else{delete PR.marked[id];delete PR.marked[String(id)];}saveP();}
+function flagged(it){return !!(it&&(it.flag||isMarked(it.id)));}
+
 function isTimed(set){return !!(set&&set.mode==='timed');}
 const TIMED_N=20,TIMED_SEC=40*60;
 function timedLimit(){try{const n=+new URLSearchParams(location.search).get('tdur');if(n>0&&n<86400)return n;}catch(e){}return TIMED_SEC;}
@@ -574,6 +591,9 @@ function renderHome(){
   const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).length;
   $('h-wrong-n').textContent=wn;$('h-wrong-n').style.display=wn?'':'none';
   $('h-start-wrong').disabled=!wn;$('h-start-wrong').textContent='Practise wrong answers'+(wn?' ('+wn+')':'');
+  const mn=markedIds().length;
+  $('h-marked-n').textContent=mn;$('h-marked-n').style.display=mn?'':'none';
+  $('h-start-marked').disabled=!mn;$('h-start-marked').textContent='Practise marked'+(mn?' ('+mn+')':'');
   const rb=$('resume-box');let r='';
   if(SET&&!SET.ended&&isTimed(SET)&&remaining(SET)<=0){endSet(true);return;}
   if(SET&&!SET.ended){const ans=SET.items.filter(i=>i.pick).length;const timed=isTimed(SET);
@@ -602,13 +622,14 @@ $('f-noex').onchange=e=>{ST.exonly=e.target.checked;saveS();renderHome();};
 $('h-theme').onclick=()=>{ST.dark=!ST.dark;saveS();applyTheme();};
 $('h-stats').onclick=()=>{renderStats();show('stats');};
 $('h-wrong').onclick=()=>{renderWrong();show('wrong');};
+$('h-marked').onclick=()=>{renderMarked();show('marked');};
 $('h-set').onclick=()=>{renderSettings();show('settings');};
-['s-home','w-home','st-home','r-home'].forEach(i=>$(i).onclick=()=>{renderHome();show('home');});
+['s-home','w-home','mk-home','st-home','r-home'].forEach(i=>$(i).onclick=()=>{renderHome();show('home');});
 async function startNew(mode){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
   const set={id:Date.now(),mode,flt:JSON.parse(JSON.stringify(curFlt())),items:[],idx:0,ended:false};
   const id=pickNext(set); if(id==null){toast('No questions available for these filters.');return;}
-  set.items.push({id,pick:null,flag:false,t:0});SET=set;saveSet();openSet(set,0);
+  set.items.push({id,pick:null,flag:isMarked(id),t:0});SET=set;saveSet();openSet(set,0);
 }
 async function startTimed(){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
@@ -618,7 +639,7 @@ async function startTimed(){
   const n=Math.min(TIMED_N,pool.length);
   const picked=shuffle(pool).slice(0,n);
   const limit=timedLimit(),now=Date.now();
-  const set={id:now,mode:'timed',flt:JSON.parse(JSON.stringify(flt)),items:picked.map(q=>({id:q.id,pick:null,flag:false,t:0})),idx:0,ended:false,limit,startAt:now,deadline:now+limit*1000};
+  const set={id:now,mode:'timed',flt:JSON.parse(JSON.stringify(flt)),items:picked.map(q=>({id:q.id,pick:null,flag:isMarked(q.id),t:0})),idx:0,ended:false,limit,startAt:now,deadline:now+limit*1000};
   SET=set;saveSet();openSet(set,0);
 }
 $('h-start').onclick=()=>startNew('pick');
@@ -626,10 +647,20 @@ $('h-timed').onclick=()=>startTimed();
 $('h-start-wrong').onclick=()=>startNew('wrong');
 $('w-practice').onclick=()=>startNew('wrong');
 
+async function startMarked(){
+  if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
+  const ids=markedIds();
+  if(!ids.length){toast('No marked questions yet.');return;}
+  const set={id:Date.now(),mode:'marked',flt:JSON.parse(JSON.stringify(curFlt())),items:ids.map(id=>({id,pick:null,flag:true,t:0})),idx:0,ended:false};
+  SET=set;saveSet();openSet(set,0);
+}
+$('h-start-marked').onclick=()=>startMarked();
+$('mk-practice').onclick=()=>startMarked();
+
 /* ---------- QUIZ ---------- */
 let V=null;           // {set, idx, review, preview}
 let abcMode=false;
-function openSet(set,idx,review,preview){V={set,idx:Math.min(idx||0,set.items.length-1),review:!!review,preview:!!preview};show('quiz');renderQ();
+function openSet(set,idx,review,preview){V={set,idx:Math.min(idx||0,set.items.length-1),review:!!review,preview:preview||false};show('quiz');renderQ();
   if(isTimed(set)&&!review&&!set.ended&&remaining(set)<=0)endSet(true);}
 function curItem(){return V.set.items[V.idx];}
 function blockHTML(b){
@@ -659,7 +690,7 @@ function renderQ(keep){
   $('q-num').textContent=V.idx+1;
   $('qt-title').textContent=rev?'Review · '+q.sk[0]:'SAT Math';
   const timed=isTimed(V.set);
-  $('qt-sub').textContent=rev?(V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';
+  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';
   // meta
   let m='';
   if(ST.tags||rev){m='<span class="tag src">'+esc(q.tag)+'</span>'+q.sk.slice(0,3).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+(q.df!=='Unrated'?'<span class="tag">'+q.df+'</span>':'')+(!q.a?'<span class="tag">Answer coming soon</span>':'')+(q.unc?'<span class="tag">unconfirmed key</span>':'');}
@@ -682,9 +713,10 @@ function renderQ(keep){
   $('qmain').classList.toggle('abcmode',abcMode&&!rev);
   $('q-abc').classList.toggle('on',abcMode);$('q-abc').setAttribute('aria-pressed',abcMode);
   $('q-abc').classList.toggle('hidden',rev||q.ty==='spr');
-  $('q-mark').classList.toggle('on',!!it.flag);$('q-mark').setAttribute('aria-pressed',!!it.flag);
-  $('q-mark').querySelector('span').textContent=it.flag?'Marked for Review':'Mark for Review';
-  $('q-mark').disabled=rev;
+  const fl=flagged(it);
+  $('q-mark').classList.toggle('on',fl);$('q-mark').setAttribute('aria-pressed',fl);
+  $('q-mark').querySelector('span').textContent=fl?'Marked for Review':'Mark for Review';
+  $('q-mark').disabled=false;
   // review box
   const rb=$('q-review');
   if(rev){
@@ -701,10 +733,10 @@ function renderQ(keep){
   }else{rb.classList.add('hidden');rb.innerHTML='';}
   // bottom bar
   const n=V.set.items.length;
-  $('b-navlbl').textContent=(rev||isTimed(V.set))?('Question '+(V.idx+1)+' of '+n):('Question '+(V.idx+1));
+  $('b-navlbl').textContent=(rev||isTimed(V.set)||V.set.mode==='marked')?('Question '+(V.idx+1)+' of '+n):('Question '+(V.idx+1));
   $('b-back').disabled=V.idx===0;
   $('b-next').textContent='Next';
-  $('b-next').disabled=(rev&&V.idx===n-1)||(!rev&&isTimed(V.set)&&V.idx===n-1);
+  $('b-next').disabled=(rev&&V.idx===n-1)||(!rev&&(isTimed(V.set)||V.set.mode==='marked')&&V.idx===n-1);
   $('b-end').classList.toggle('hidden',rev);
   $('b-end').textContent=(!rev&&isTimed(V.set))?'Submit':'End set';
   $('b-results').classList.toggle('hidden',!rev);$('b-results').textContent=V.preview?'Back':'Results';
@@ -739,27 +771,27 @@ function setXo(id,i,v){const a=PR.xo[id]||(PR.xo[id]=[false,false,false,false]);
   const it=curItem();if(v&&it.pick===LET[i]){it.pick=null;saveSet();}
   renderQ(true);}
 $('q-abc').onclick=()=>{abcMode=!abcMode;ST.abc=abcMode;saveS();$('qmain').classList.toggle('abcmode',abcMode&&!V.review);$('q-abc').classList.toggle('on',abcMode);$('q-abc').setAttribute('aria-pressed',abcMode);};
-$('q-mark').onclick=()=>{if(V.review)return;const it=curItem();it.flag=!it.flag;saveSet();renderQ(true);};
+$('q-mark').onclick=()=>{const it=curItem();const on=!flagged(it);it.flag=on;setMarked(it.id,on);if(!V.review)saveSet();else if(V.set===LAST)saveLast();renderQ(true);};
 /* navigation */
 function go(i){swFlush();V.idx=i;renderQ();}
 $('b-back').onclick=()=>{if(V.idx>0)go(V.idx-1);};
 $('b-next').onclick=()=>{
   if(V.review){if(V.idx<V.set.items.length-1)go(V.idx+1);return;}
   if(V.idx<V.set.items.length-1){go(V.idx+1);return;}
-  if(isTimed(V.set))return;
+  if(isTimed(V.set)||V.set.mode==='marked')return;
   const id=pickNext(V.set);
   if(id==null){toast(V.set.mode==='wrong'?'No more wrong answers to practise — press End set.':'No more questions match your filters — press End set.');return;}
-  swFlush();V.set.items.push({id,pick:null,flag:false,t:0});V.idx=V.set.items.length-1;saveSet();renderQ();
+  swFlush();V.set.items.push({id,pick:null,flag:isMarked(id),t:0});V.idx=V.set.items.length-1;saveSet();renderQ();
 };
 $('b-end').onclick=()=>endSet();
-$('b-results').onclick=()=>{if(V.preview){renderWrong();show('wrong');}else showResults(V.set);};
+$('b-results').onclick=()=>{if(V.preview==='marked'){renderMarked();show('marked');}else if(V.preview){renderWrong();show('wrong');}else showResults(V.set);};
 $('b-nav').onclick=()=>{renderNav(false);$('nav-modal').classList.add('open');};
 let navFlagged=false;
 function renderNav(flagOnly){
   if(flagOnly!==undefined)navFlagged=flagOnly;
   const items=V.set.items;$('nav-title').textContent=(V.review?'Graded set':'Questions in this set')+' · '+items.length;
-  $('nav-grid').innerHTML=items.map((it,i)=>{if(navFlagged&&!it.flag)return '';let c='nq';if(it.pick)c+=' done';if(i===V.idx)c+=' cur';if(it.flag)c+=' flag';
-    return '<button class="'+c+'" data-go="'+i+'" aria-label="Question '+(i+1)+(it.pick?' answered':' unanswered')+(it.flag?', marked for review':'')+'">'+(i+1)+'</button>';}).join('')||'<p class="sub" style="grid-column:1/-1;text-align:center">No flagged questions.</p>';
+  $('nav-grid').innerHTML=items.map((it,i)=>{const fl=flagged(it);if(navFlagged&&!fl)return '';let c='nq';if(it.pick)c+=' done';if(i===V.idx)c+=' cur';if(fl)c+=' flag';
+    return '<button class="'+c+'" data-go="'+i+'" aria-label="Question '+(i+1)+(it.pick?' answered':' unanswered')+(fl?', marked for review':'')+'">'+(i+1)+'</button>';}).join('')||'<p class="sub" style="grid-column:1/-1;text-align:center">No flagged questions.</p>';
   $('nav-flagged').textContent=navFlagged?'Show all':'Show flagged only';
 }
 $('nav-grid').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;$('nav-modal').classList.remove('open');go(+b.dataset.go);});
@@ -866,6 +898,20 @@ function renderWrong(){
     openSet({id:0,mode:'preview',items:[{id,pick:PR.wrong[id].pick,flag:false,t:0}]},0,true,true);};
 }
 
+function renderMarked(){
+  const ids=markedIds();
+  let h='<h1>Marked questions</h1><p class="sub">Questions you flag with <b>Mark for Review</b> are saved here and stay after a set ends. Unmark one to drop it from this list.</p>';
+  if(!ids.length)h+='<div class="card" style="margin-top:16px"><p class="sub">Nothing marked yet. Flag a question during practice or a timed set and it will show up here.</p></div>';
+  else{h+='<div class="card" style="padding:6px 8px;margin-top:14px"><table class="t"><thead><tr><th>Skill</th><th class="hide-sm">Source</th><th>Question</th><th></th></tr></thead><tbody>';
+    ids.forEach(id=>{const q=BY[id];h+='<tr data-open="'+esc(String(id))+'" class="click"><td>'+esc(q.sk.join(', '))+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+'<img src="'+DATA+'img/'+q.img+'" alt="" loading="lazy" style="height:48px;max-width:260px;object-fit:cover;object-position:top left;background:#fff">'+'</td><td><button class="btn" data-unmark="'+esc(String(id))+'" aria-label="Unmark this question">Unmark</button></td></tr>';});
+    h+='</tbody></table></div>';}
+  $('mk-body').innerHTML=h;$('mk-practice').disabled=!ids.length;
+  const tb=$('mk-body').querySelector('tbody');
+  if(tb)tb.onclick=e=>{const um=e.target.closest('[data-unmark]');if(um){e.stopPropagation();setMarked(um.dataset.unmark,false);renderMarked();if(typeof renderHome==='function'){/* counts stay in sync if we return home later */}return;}
+    const tr=e.target.closest('[data-open]');if(!tr)return;const id=canonId(tr.dataset.open);
+    openSet({id:0,mode:'preview',items:[{id,pick:null,flag:true,t:0}]},0,true,'marked');};
+}
+
 /* ---------- STATS ---------- */
 let statTab='sk';
 function renderStats(){
@@ -937,8 +983,8 @@ function renderSettings(){
   const nk=BANK.filter(q=>!q.a).length;
   let h='<h1>Settings</h1>';
   h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Display</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="se-theme">'+(ST.dark?'Switch to light mode':'Switch to dark mode')+'</button><button class="btn" id="se-sw">'+(ST.sw?'Hide':'Show')+' stopwatch</button><button class="btn" id="se-tags">'+(ST.tags?'Hide':'Show')+' source tags in questions</button><button class="btn" id="se-fm">Text A−</button><button class="btn" id="se-fp">Text A+</button></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Progress</h2><p class="sub">'+Object.keys(PR.mastered).length+' questions mastered (never repeated) · '+Object.keys(PR.wrong).filter(i=>!PR.mastered[i]).length+' in the wrong list · '+PR.hist.length+' answers recorded · '+Object.keys(PR.ann).length+' questions with highlights.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
-    '<button class="btn" id="se-r-m">Let correct questions repeat again</button><button class="btn" id="se-r-w">Clear wrong list</button><button class="btn" id="se-r-h">Clear stats history</button><button class="btn" id="se-r-a">Clear highlights &amp; cross-outs</button><button class="btn danger" id="se-r-all">Reset everything</button></div>'+
+  h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Progress</h2><p class="sub">'+Object.keys(PR.mastered).length+' questions mastered (never repeated) · '+Object.keys(PR.wrong).filter(i=>!PR.mastered[i]).length+' in the wrong list · '+markedIds().length+' marked · '+PR.hist.length+' answers recorded · '+Object.keys(PR.ann).length+' questions with highlights.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
+    '<button class="btn" id="se-r-m">Let correct questions repeat again</button><button class="btn" id="se-r-w">Clear wrong list</button><button class="btn" id="se-r-k">Clear marked list</button><button class="btn" id="se-r-h">Clear stats history</button><button class="btn" id="se-r-a">Clear highlights &amp; cross-outs</button><button class="btn danger" id="se-r-all">Reset everything</button></div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="se-exp">Export progress (JSON)</button><label class="btn" style="margin:0;cursor:pointer">Import progress<input type="file" id="se-imp" accept="application/json" hidden></label></div></div>';
   h+=syncCardHtml();
   h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">About this bank</h2><p class="sub">'+BANK.length+' SAT Math questions · '+(BANK.length-nk)+' with an answer key · '+nk+' show “Answer coming soon” and are graded automatically once a key is added. Difficulty comes only from the source or module label. Works fully offline; only the Desmos calculator needs internet.</p></div>';
@@ -950,11 +996,12 @@ function renderSettings(){
   const rs=(id,t,m,f)=>b(id,async()=>{if(await confirmBox(t,m,'Confirm')){f();saveP();renderSettings();toast('Done');}});
   rs('se-r-m','Reset mastered','Correctly answered questions will be able to appear again.',()=>{PR.mastered={};});
   rs('se-r-w','Clear wrong list','Remove all questions from the Wrong-answers list?',()=>{PR.wrong={};});
+  rs('se-r-k','Clear marked list','Remove all questions from the Marked list?',()=>{PR.marked={};});
   rs('se-r-h','Clear stats','Delete all recorded answers and times?',()=>{PR.hist=[];});
   rs('se-r-a','Clear highlights','Delete all highlights, notes and cross-outs?',()=>{PR.ann={};PR.xo={};});
   b('se-r-all',async()=>{if(await confirmBox('Reset everything','Deletes all progress, highlights and settings on this device.','Reset')){await wipeCloud();Object.keys(localStorage).filter(k=>k.startsWith(LS)).forEach(k=>localStorage.removeItem(k));location.reload();}});
   b('se-exp',()=>{const blob=new Blob([JSON.stringify({prog:PR,settings:ST,last:LAST})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bluebook_math_progress.json';a.click();});
-  $('se-imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.prog){PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},d.prog);saveP();}if(d.settings){ST=Object.assign(ST,d.settings);saveS();}if(d.last){LAST=d.last;saveLast();}regrade();applyTheme();renderSettings();toast('Progress imported');}catch(x){toast('Invalid file');}};r.readAsText(f);};
+  $('se-imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.prog){PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},d.prog);saveP();}if(d.settings){ST=Object.assign(ST,d.settings);saveS();}if(d.last){LAST=d.last;saveLast();}regrade();applyTheme();renderSettings();toast('Progress imported');}catch(x){toast('Invalid file');}};r.readAsText(f);};
 }
 
 
@@ -1030,7 +1077,7 @@ document.addEventListener('keydown',e=>{
   else if('1234'.includes(k)&&k.length===1&&!V.review){pick(+k-1);}
   else if(e.key==='ArrowRight'){$('b-next').click();}
   else if(e.key==='ArrowLeft'){$('b-back').click();}
-  else if(k==='m'&&!V.review){$('q-mark').click();}
+  else if(k==='m'){$('q-mark').click();}
   else if(k==='e'&&!V.review){$('q-abc').click();}
   else if(e.key==='Escape'){hidePop();}
 });
@@ -1038,7 +1085,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- cloud sync (Supabase, optional) ---------- */
 var SB_URL='https://tborxanqbjazgehkfuua.supabase.co', SB_KEY='sb_publishable_-Z_tohZnOPQ61t1EyP8M_A_-LoZ4hwE', APPKEY='math';
 var SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
-var MAPS=['mastered','wrong','ann','xo','seen'];
+var MAPS=['mastered','wrong','ann','xo','seen','marked'];
 var MT=(function(){let m=null;try{m=JSON.parse(localStorage.getItem(LS+'mt')||'null');}catch(e){}m=m||{};MAPS.forEach(k=>{m[k]=m[k]||{};});m.histCut=m.histCut||0;m.all=m.all||0;return m;})();
 var SH=null, sb=null, SUSER=null, STOK=null, SSTATUS='Not signed in – progress is saved on this device only.', SBUSY=false, SAGAIN=false, SPUSHT=null, SUPD=null, SDIRTY=false;
 const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
@@ -1059,15 +1106,15 @@ function syncHook(k){ if(!SH)return; let ch=false; if(k==='prog')ch=syncTrack();
 function syncSchedule(){ if(!SUSER)return; clearTimeout(SPUSHT); SPUSHT=setTimeout(syncNow,4000); }
 function syncUnion(m,a,b){
   if(m==='mastered')return Math.max(+a||0,+b||0);
-  if(m==='wrong')return ((a&&a.ts)||0)>=((b&&b.ts)||0)?a:b;
+  if(m==='wrong'||m==='marked')return ((a&&a.ts)||0)>=((b&&b.ts)||0)?a:b;
   if(m==='xo'){const r=[0,1,2,3].map(i=>!!((a&&a[i])||(b&&b[i])));return r;}
   if(m==='ann'){const o=(a||[]).slice(),ids=new Set(o.map(x=>String(x.id)));(b||[]).forEach(x=>{if(!ids.has(String(x.id)))o.push(x);});return o;}
   return 1;
 }
 function syncMerge(c){
   const cp=c.prog||{}, cm=c.mt||{}, all=Math.max(MT.all||0,cm.all||0);
-  const out={mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}}, omt={histCut:Math.max(MT.histCut||0,cm.histCut||0),all:all};
-  const tsOf=(m,v)=>m==='mastered'?(+v||0):m==='wrong'?((v&&v.ts)||0):0;
+  const out={mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}}, omt={histCut:Math.max(MT.histCut||0,cm.histCut||0),all:all};
+  const tsOf=(m,v)=>m==='mastered'?(+v||0):(m==='wrong'||m==='marked')?((v&&v.ts)||0):0;
   MAPS.forEach(m=>{
     const L=PR[m]||{},C=cp[m]||{},lm=MT[m]||{},cmm=cm[m]||{}; omt[m]={};
     new Set([...Object.keys(L),...Object.keys(C),...Object.keys(lm),...Object.keys(cmm)]).forEach(k=>{
@@ -1087,7 +1134,7 @@ function syncMerge(c){
   return {prog:out,mt:omt,last:last};
 }
 function syncDoc(){ return {v:1,app:APPKEY,prog:PR,mt:MT,last:LAST||null}; }
-function syncRefreshUI(){ try{ if(cur==='home')renderHome(); else if(cur==='stats')renderStats(); else if(cur==='wrong')renderWrong(); else if(cur==='settings')renderSettings(); }catch(e){} }
+function syncRefreshUI(){ try{ if(cur==='home')renderHome(); else if(cur==='stats')renderStats(); else if(cur==='wrong')renderWrong(); else if(cur==='marked')renderMarked(); else if(cur==='settings')renderSettings(); }catch(e){} }
 function syncSet(t){ SSTATUS=t; const el=document.getElementById('sy-st'); if(el)el.textContent=t; }
 function syncLoadSDK(){ return new Promise((res,rej)=>{ if(window.supabase&&window.supabase.createClient)return res(); const s=document.createElement('script'); s.src=SDK_URL; s.crossOrigin='anonymous'; s.onload=()=>res(); s.onerror=()=>rej(new Error('offline')); document.head.appendChild(s); }); }
 async function syncNow(){
@@ -1100,7 +1147,7 @@ async function syncNow(){
       const c=r.data.data, m=syncMerge(c);
       const localChanged=stable([m.prog,m.last])!==stable([PR,LAST||null])||stable(m.mt)!==stable(MT);
       if(localChanged){
-        PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},m.prog); MT=m.mt; LAST=m.last||null;
+        PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},m.prog); MT=m.mt; LAST=m.last||null;
         persistMT(); SH=null; save('prog',PR); save('last',LAST); SH=mkShadow(); regrade(); SH=mkShadow(); applied=true;
       }
       needPush=stable([PR,MT,LAST||null])!==stable([c.prog,c.mt,c.last||null]);
@@ -1124,7 +1171,7 @@ function syncFlush(){
 }
 async function wipeCloud(){
   if(!sb||!SUSER)return;
-  try{ const now=Date.now(); const doc={v:1,app:APPKEY,prog:{mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},mt:{mastered:{},wrong:{},ann:{},xo:{},seen:{},histCut:now,all:now},last:null};
+  try{ const now=Date.now(); const doc={v:1,app:APPKEY,prog:{mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},mt:{mastered:{},wrong:{},ann:{},xo:{},seen:{},marked:{},histCut:now,all:now},last:null};
     await sb.from('progress').upsert({user_id:SUSER.id,app:APPKEY,data:doc,updated_at:new Date().toISOString()},{onConflict:'user_id,app'}); }catch(e){}
 }
 function syncCardHtml(){
