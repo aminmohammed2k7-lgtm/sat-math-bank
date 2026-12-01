@@ -320,7 +320,7 @@ table.t tr.click:hover{background:var(--bg2)}
     <label class="toggle"><input type="checkbox" id="f-noex"> Only questions with an explanation</label>
     <div class="startbar">
       <button class="btn primary lg" id="h-start">Start practice set</button>
-      <button class="btn lg" id="h-timed">20 Random · 40 min</button>
+      <button class="btn lg" id="h-timed">20 Random · 30 min</button>
       <button class="btn lg" id="h-start-wrong">Practise wrong answers</button>
       <button class="btn lg" id="h-start-marked">Practise marked</button>
       <span class="avail" id="h-avail"></span>
@@ -438,7 +438,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=12"></script>
+<script src="bluebook_math_v1_data/bank.js?v=13"></script>
 <script>
 (function(){
 'use strict';
@@ -524,7 +524,7 @@ function setMarked(id,on){if(!PR.marked)PR.marked={};id=canonId(id);if(on)PR.mar
 function flagged(it){return !!(it&&(it.flag||isMarked(it.id)));}
 
 function isTimed(set){return !!(set&&set.mode==='timed');}
-const TIMED_N=20,TIMED_SEC=40*60;
+const TIMED_N=20,TIMED_SEC=30*60;
 function timedLimit(){try{const n=+new URLSearchParams(location.search).get('tdur');if(n>0&&n<86400)return n;}catch(e){}return TIMED_SEC;}
 function remaining(set){if(!isTimed(set)||!set.deadline)return 0;return Math.max(0,(set.deadline-Date.now())/1000);}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
