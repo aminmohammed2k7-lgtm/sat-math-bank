@@ -77,6 +77,11 @@ h2{font-size:18px;margin:22px 0 10px}
 .qt-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .sw{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
 .sw-hide{font-size:12px;border:none;background:var(--bg2);border-radius:10px;padding:2px 10px;margin-top:3px;color:var(--text)}
+
+.sw-label{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.2px;margin-bottom:1px}
+.sw.cd{font-weight:700;letter-spacing:.4px}
+.sw.cd.warn{color:var(--warn)}
+.sw.cd.low{color:var(--bad)}
 .qt-right{display:flex;justify-content:flex-end;gap:2px;align-items:center}
 .tool{background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border-radius:8px;font-size:12px;min-width:56px;color:var(--text)}
 .tool svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -294,7 +299,7 @@ table.t tr.click:hover{background:var(--bg2)}
   </header>
   <div class="scroll"><div class="wrap">
     <h1>Pick your math skills</h1>
-    <p class="sub">Choose one or more skills, then practise in an endless set. Questions are graded only when you press <b>End set</b>. Correct answers never come back; wrong ones are saved to your Wrong&#8209;answers list.</p>
+    <p class="sub">Choose one or more skills, then practise in an endless set, or start a timed set of 20 random questions in 40 minutes. Questions are graded only when you press <b>End set</b>. Correct answers never come back; wrong ones are saved to your Wrong&#8209;answers list.</p>
     <div id="resume-box" class="card hidden" style="margin-top:14px"></div>
     <div id="skills"></div>
     <h2>Source</h2><div class="chips" id="f-src"></div>
@@ -303,6 +308,7 @@ table.t tr.click:hover{background:var(--bg2)}
     <label class="toggle"><input type="checkbox" id="f-noex"> Only questions with an explanation</label>
     <div class="startbar">
       <button class="btn primary lg" id="h-start">Start practice set</button>
+      <button class="btn lg" id="h-timed">20 Random · 40 min</button>
       <button class="btn lg" id="h-start-wrong">Practise wrong answers</button>
       <span class="avail" id="h-avail"></span>
     </div>
@@ -313,7 +319,7 @@ table.t tr.click:hover{background:var(--bg2)}
 <section id="quiz" class="screen" aria-label="Question">
   <header class="qtop">
     <div class="qt-left"><div class="qt-title" id="qt-title">SAT Math</div><div class="qt-sub" id="qt-sub"></div></div>
-    <div class="qt-mid"><span class="sw" id="sw" aria-label="Question stopwatch">0:00</span><button class="sw-hide" id="sw-hide">Hide</button></div>
+    <div class="qt-mid"><span class="sw-label hidden" id="sw-label">Time remaining</span><span class="sw" id="sw" aria-label="Question stopwatch">0:00</span><button class="sw-hide" id="sw-hide">Hide</button></div>
     <div class="qt-right">
             <button class="tool calcbtn" id="t-calc" title="Desmos graphing calculator (needs internet)"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M16 15h0"/></svg><span>Desmos</span></button>
       <button class="tool" id="t-orig" title="Open the question image full size"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg><span>Zoom</span></button>
@@ -406,7 +412,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div></div>
 <div class="pop" id="pop" style="display:none"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=9"></script>
+<script src="bluebook_math_v1_data/bank.js?v=10"></script>
 <script>
 (function(){
 'use strict';
@@ -469,15 +475,40 @@ function hidePop(){}
 let pend=null;
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));cur=id;if(id!=='quiz'){swFlush();hidePop();}}
 let cur='home';
-function confirmBox(t,m,ok){return new Promise(res=>{$('conf-t').textContent=t;$('conf-m').textContent=m;$('conf-yes').textContent=ok||'OK';$('conf-modal').classList.add('open');
-  const done=v=>{$('conf-modal').classList.remove('open');$('conf-yes').onclick=$('conf-no').onclick=null;res(v);};$('conf-yes').onclick=()=>done(true);$('conf-no').onclick=()=>done(false);});}
+let confDone=null;
+function confirmBox(t,m,ok){return new Promise(res=>{if(confDone)confDone(false);
+  $('conf-t').textContent=t;$('conf-m').textContent=m;$('conf-yes').textContent=ok||'OK';$('conf-modal').classList.add('open');
+  const done=v=>{confDone=null;$('conf-modal').classList.remove('open');$('conf-yes').onclick=$('conf-no').onclick=null;res(v);};
+  confDone=done;$('conf-yes').onclick=()=>done(true);$('conf-no').onclick=()=>done(false);});}
+function dismissConfirm(){if(confDone)confDone(false);}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$(c.dataset.close).classList.remove('open');
   if(e.target.classList&&e.target.classList.contains('modal-bg')&&e.target.id!=='conf-modal')e.target.classList.remove('open');});
 function applyTheme(){document.body.classList.toggle('dark',!!ST.dark);document.documentElement.style.setProperty('--fs',ST.fs+'px');
   $('h-theme').textContent=ST.dark?'Light':'Dark';$('m-theme').textContent=ST.dark?'Switch to light mode':'Switch to dark mode';
   $('m-sw').textContent=ST.sw?'Hide stopwatch':'Show stopwatch';$('m-tags').textContent=ST.tags?'Hide source tags':'Show source tags';
-  $('sw').style.visibility=ST.sw?'visible':'hidden';$('sw-hide').textContent=ST.sw?'Hide':'Show';
-  $('pane-passage').style.flexBasis=(window.innerWidth>820?ST.split+'%':'');}
+  $('pane-passage').style.flexBasis=(window.innerWidth>820?ST.split+'%':'');
+  applyClock();}
+function isTimed(set){return !!(set&&set.mode==='timed');}
+const TIMED_N=20,TIMED_SEC=40*60;
+function timedLimit(){try{const n=+new URLSearchParams(location.search).get('tdur');if(n>0&&n<86400)return n;}catch(e){}return TIMED_SEC;}
+function remaining(set){if(!isTimed(set)||!set.deadline)return 0;return Math.max(0,(set.deadline-Date.now())/1000);}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function applyClock(){
+  const timed=!!(V&&isTimed(V.set)&&!V.review&&cur==='quiz');
+  const lab=$('sw-label');if(lab)lab.classList.toggle('hidden',!timed);
+  $('sw').classList.toggle('cd',timed);
+  if(timed){
+    $('sw').style.visibility='visible';
+    $('sw-hide').classList.add('hidden');
+    $('sw').setAttribute('aria-label','Time remaining');
+  }else{
+    $('sw').classList.remove('warn','low');
+    $('sw').style.visibility=ST.sw?'visible':'hidden';
+    $('sw-hide').classList.remove('hidden');
+    $('sw-hide').textContent=ST.sw?'Hide':'Show';
+    $('sw').setAttribute('aria-label','Question stopwatch');
+  }
+}
 
 /* ---------- pool ---------- */
 function hasEx(q){return !!(q.ex&&String(q.ex).trim());}
@@ -521,12 +552,14 @@ function renderHome(){
   const nx=pool.filter(q=>hasEx(q)).length;
   $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+(!ST.exonly&&nx?' · '+nx+' with an explanation':'')+' · '+Object.keys(PR.mastered).length+' mastered';
   $('h-start').disabled=!pool.length;
+  if($('h-timed'))$('h-timed').disabled=!pool.length;
   const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).length;
   $('h-wrong-n').textContent=wn;$('h-wrong-n').style.display=wn?'':'none';
   $('h-start-wrong').disabled=!wn;$('h-start-wrong').textContent='Practise wrong answers'+(wn?' ('+wn+')':'');
   const rb=$('resume-box');let r='';
-  if(SET&&!SET.ended){const ans=SET.items.filter(i=>i.pick).length;
-    r+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div><b>Set in progress</b><div class="sub">'+SET.items.length+' question'+(SET.items.length>1?'s':'')+' so far · '+ans+' answered</div></div><span class="spacer"></span><button class="btn primary" id="rs-resume">Resume</button><button class="btn" id="rs-end">End &amp; grade</button><button class="btn danger" id="rs-drop">Discard</button></div>';}
+  if(SET&&!SET.ended&&isTimed(SET)&&remaining(SET)<=0){endSet(true);return;}
+  if(SET&&!SET.ended){const ans=SET.items.filter(i=>i.pick).length;const timed=isTimed(SET);
+    r+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div><b>'+(timed?'Timed set in progress':'Set in progress')+'</b><div class="sub">'+SET.items.length+' question'+(SET.items.length===1?'':'s')+(timed?'':' so far')+' · '+ans+' answered'+(timed?' · '+fmt(remaining(SET))+' left':'')+'</div></div><span class="spacer"></span><button class="btn primary" id="rs-resume">Resume</button><button class="btn" id="rs-end">'+(timed?'Submit':'End &amp; grade')+'</button><button class="btn danger" id="rs-drop">Discard</button></div>';}
   if(LAST){r+=(r?'<hr style="border:none;border-top:1px solid var(--border);margin:12px 0">':'')+'<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="sub">Last graded set: '+LAST.items.length+' questions</div><span class="spacer"></span><button class="btn" id="rs-last">Review last set</button></div>';}
   rb.innerHTML=r;rb.classList.toggle('hidden',!r);
   const q=(i,f)=>{const e=$(i);if(e)e.onclick=f;};
@@ -559,14 +592,27 @@ async function startNew(mode){
   const id=pickNext(set); if(id==null){toast('No questions available for these filters.');return;}
   set.items.push({id,pick:null,flag:false,t:0});SET=set;saveSet();openSet(set,0);
 }
+async function startTimed(){
+  if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
+  const flt=curFlt();
+  const pool=eligibleFor(flt);
+  if(!pool.length){toast('No questions available for these filters.');return;}
+  const n=Math.min(TIMED_N,pool.length);
+  const picked=shuffle(pool).slice(0,n);
+  const limit=timedLimit(),now=Date.now();
+  const set={id:now,mode:'timed',flt:JSON.parse(JSON.stringify(flt)),items:picked.map(q=>({id:q.id,pick:null,flag:false,t:0})),idx:0,ended:false,limit,startAt:now,deadline:now+limit*1000};
+  SET=set;saveSet();openSet(set,0);
+}
 $('h-start').onclick=()=>startNew('pick');
+$('h-timed').onclick=()=>startTimed();
 $('h-start-wrong').onclick=()=>startNew('wrong');
 $('w-practice').onclick=()=>startNew('wrong');
 
 /* ---------- QUIZ ---------- */
 let V=null;           // {set, idx, review, preview}
 let abcMode=false;
-function openSet(set,idx,review,preview){V={set,idx:Math.min(idx||0,set.items.length-1),review:!!review,preview:!!preview};show('quiz');renderQ();}
+function openSet(set,idx,review,preview){V={set,idx:Math.min(idx||0,set.items.length-1),review:!!review,preview:!!preview};show('quiz');renderQ();
+  if(isTimed(set)&&!review&&!set.ended&&remaining(set)<=0)endSet(true);}
 function curItem(){return V.set.items[V.idx];}
 function blockHTML(b){
   if(/^<(table|ul|ol)/.test(b))return b;
@@ -594,8 +640,8 @@ function renderQ(keep){
   document.body.classList.toggle('reviewing',rev);
   $('q-num').textContent=V.idx+1;
   $('qt-title').textContent=rev?'Review · '+q.sk[0]:'SAT Math';
-  $('qt-sub').textContent=rev?(V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));
-  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image" width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:'+Math.round(q.w/1.2)+'px">';
+  const timed=isTimed(V.set);
+  $('qt-sub').textContent=rev?(V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image" width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:'+Math.round(q.w/1.2)+'px">';
   // meta
   let m='';
   if(ST.tags||rev){m='<span class="tag src">'+esc(q.tag)+'</span>'+q.sk.slice(0,3).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+(q.df!=='Unrated'?'<span class="tag">'+q.df+'</span>':'')+(!q.a?'<span class="tag">Answer coming soon</span>':'')+(q.unc?'<span class="tag">unconfirmed key</span>':'');}
@@ -637,16 +683,18 @@ function renderQ(keep){
   }else{rb.classList.add('hidden');rb.innerHTML='';}
   // bottom bar
   const n=V.set.items.length;
-  $('b-navlbl').textContent=rev?('Question '+(V.idx+1)+' of '+n):('Question '+(V.idx+1));
+  $('b-navlbl').textContent=(rev||isTimed(V.set))?('Question '+(V.idx+1)+' of '+n):('Question '+(V.idx+1));
   $('b-back').disabled=V.idx===0;
-  $('b-next').textContent=(!rev&&V.idx===n-1)?'Next':'Next';
-  $('b-next').disabled=rev&&V.idx===n-1;
+  $('b-next').textContent='Next';
+  $('b-next').disabled=(rev&&V.idx===n-1)||(!rev&&isTimed(V.set)&&V.idx===n-1);
   $('b-end').classList.toggle('hidden',rev);
+  $('b-end').textContent=(!rev&&isTimed(V.set))?'Submit':'End set';
   $('b-results').classList.toggle('hidden',!rev);$('b-results').textContent=V.preview?'Back':'Results';
+  $('nav-end').textContent=(!rev&&isTimed(V.set))?'Submit':'End set';
   $('t-calc').classList.toggle('hidden',false);
   $('nav-end').classList.toggle('hidden',rev);
     if(!keep){$('pane-passage').scrollTop=0;$('pane-question').scrollTop=0;$('qmain').scrollTop=0;}
-  swStart();updSW();
+  applyClock();swStart();updSW();
   if(!rev){V.set===SET&&saveSet();}
 }
 $('spr-in').addEventListener('input',e=>{if(!V||V.review)return;const it=curItem(),q=BY[it.id];const v=e.target.value.trim();it.pick=v||null;
@@ -680,6 +728,7 @@ $('b-back').onclick=()=>{if(V.idx>0)go(V.idx-1);};
 $('b-next').onclick=()=>{
   if(V.review){if(V.idx<V.set.items.length-1)go(V.idx+1);return;}
   if(V.idx<V.set.items.length-1){go(V.idx+1);return;}
+  if(isTimed(V.set))return;
   const id=pickNext(V.set);
   if(id==null){toast(V.set.mode==='wrong'?'No more wrong answers to practise — press End set.':'No more questions match your filters — press End set.');return;}
   swFlush();V.set.items.push({id,pick:null,flag:false,t:0});V.idx=V.set.items.length-1;saveSet();renderQ();
@@ -703,7 +752,18 @@ $('nav-end').onclick=()=>{$('nav-modal').classList.remove('open');endSet();};
 let swT0=null;
 function swStart(){swFlush();if(V&&!V.review&&cur==='quiz'&&!document.hidden)swT0=performance.now();}
 function swFlush(){if(swT0!=null&&V&&!V.review){const it=V.set.items[V.idx];if(it)it.t=(it.t||0)+(performance.now()-swT0)/1000;swT0=null;if(V.set===SET)saveSet();}else swT0=null;}
-function updSW(){if(!V||cur!=='quiz')return;const it=curItem();let t=it.t||0;if(swT0!=null&&!V.review)t+=(performance.now()-swT0)/1000;$('sw').textContent=fmt(t);}
+function updSW(){
+  if(!V||cur!=='quiz')return;
+  if(isTimed(V.set)&&!V.review){
+    const left=remaining(V.set);
+    $('sw').textContent=fmt(left);
+    $('sw').classList.toggle('warn',left<=5*60&&left>60);
+    $('sw').classList.toggle('low',left<=60);
+    if(left<=0&&SET&&V.set===SET&&!SET.ended)endSet(true);
+    return;
+  }
+  const it=curItem();let t=it.t||0;if(swT0!=null&&!V.review)t+=(performance.now()-swT0)/1000;$('sw').textContent=fmt(t);
+}
 setInterval(updSW,250);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)swFlush();else if(cur==='quiz')swStart();});
 window.addEventListener('pagehide',()=>{swFlush();});
@@ -711,13 +771,24 @@ window.addEventListener('beforeunload',()=>{swFlush();});
 $('sw-hide').onclick=()=>{ST.sw=!ST.sw;saveS();applyTheme();};
 
 /* ---------- end set / grading ---------- */
-async function endSet(){
-  const set=(V&&V.set===SET&&cur==='quiz')?SET:SET;if(!set)return;
+let grading=false;
+async function endSet(auto){
+  if(grading)return;
+  const set=SET;if(!set||set.ended)return;
   swFlush();
+  const timed=isTimed(set);
   const un=set.items.filter(i=>!i.pick).length;
   const ans=set.items.length-un;
-  if(!ans){ if(!(await confirmBox('End set','You have not answered anything. End the set anyway?','End set')))return; }
-  else if(!(await confirmBox('End set and grade?',ans+' answered'+(un?', '+un+' skipped':'')+'. Results are shown only after you end the set.','End set')))return;
+  if(!auto){
+    const ok=timed?'Submit':'End set';
+    if(!ans){ if(!(await confirmBox(timed?'Submit set':'End set','You have not answered anything. '+(timed?'Submit':'End the set')+' anyway?',ok)))return; }
+    else if(!(await confirmBox(timed?'Submit set?':'End set and grade?',ans+' answered'+(un?', '+un+(timed?' blank':' skipped'):'')+'.'+(timed?' Time remaining: '+fmt(remaining(set))+'.':' Results are shown only after you end the set.'),ok)))return;
+    if(!SET||SET.ended)return;
+  }else{
+    dismissConfirm();
+    toast('Time is up — your set was submitted.');
+  }
+  grading=true;
   swFlush();
   const ts=Date.now();
   set.items.forEach(it=>{const q=BY[it.id];PR.seen[q.id]=1;
@@ -727,8 +798,11 @@ async function endSet(){
     if(c===true){PR.mastered[q.id]=ts;delete PR.wrong[q.id];}
     else if(c===false){PR.wrong[q.id]={ts:ts,pick:it.pick};}
   });
-  set.ended=true;set.endedAt=ts;LAST=JSON.parse(JSON.stringify(set));SET=null;V=null;
+  set.ended=true;set.endedAt=ts;
+  if(timed)set.used=Math.min(set.limit||TIMED_SEC,Math.max(0,(ts-(set.startAt||ts))/1000));
+  LAST=JSON.parse(JSON.stringify(set));SET=null;V=null;
   saveP();saveLast();saveSet();
+  grading=false;
   showResults(LAST);
 }
 function verdict(it){const q=BY[it.id];if(!it.pick)return 'skip';if(!q.a)return 'pend';return grade(q,it.pick)?'ok':'bad';}
@@ -738,13 +812,16 @@ function showResults(set){
   const graded=n('ok')+n('bad');
   const times=rows.filter(r=>r.it.t>0&&r.it.pick).map(r=>r.it.t);
   const avg=times.length?times.reduce((a,b)=>a+b,0)/times.length:0;
-  let h='<h1>Set results</h1><p class="sub">'+set.items.length+' questions · '+n('skip')+' skipped'+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';
-  h+='<div class="tiles"><div class="tile"><b>'+n('ok')+'</b><span>Correct</span></div><div class="tile"><b>'+n('bad')+'</b><span>Wrong</span></div><div class="tile"><b>'+n('skip')+'</b><span>Skipped</span></div><div class="tile"><b>'+n('pend')+'</b><span>Answer coming soon</span></div><div class="tile"><b>'+(graded?Math.round(100*n('ok')/graded)+'%':'—')+'</b><span>Accuracy (graded)</span></div><div class="tile"><b>'+(avg?fmt(avg):'—')+'</b><span>Avg time / question</span></div></div>';
+  const timed=isTimed(set),nQ=set.items.length;
+  let h;
+  if(timed){const used=set.used!=null?set.used:null;h='<h1>Timed set results</h1><p class="sub"><b>'+n('ok')+' / '+nQ+'</b> · Time used: '+(used!=null?fmt(used):'—')+(set.limit?' / '+fmt(set.limit):'')+(n('skip')?' · '+n('skip')+' blank':'')+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';}
+  else h='<h1>Set results</h1><p class="sub">'+nQ+' questions · '+n('skip')+' skipped'+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';
+  h+='<div class="tiles"><div class="tile"><b>'+n('ok')+'</b><span>Correct</span></div><div class="tile"><b>'+n('bad')+'</b><span>Wrong</span></div><div class="tile"><b>'+n('skip')+'</b><span>'+(timed?'Blank':'Skipped')+'</span></div><div class="tile"><b>'+n('pend')+'</b><span>Answer coming soon</span></div><div class="tile"><b>'+(graded?Math.round(100*n('ok')/graded)+'%':'—')+'</b><span>Accuracy (graded)</span></div><div class="tile"><b>'+(avg?fmt(avg):'—')+'</b><span>Avg time / question</span></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px"><button class="btn primary" id="r-new">New set</button>'+(n('bad')?'<button class="btn" id="r-wrong">Practise wrong answers</button>':'')+'<button class="btn" id="r-first">Review from question 1</button></div>';
   h+='<div class="card" style="padding:6px 8px"><table class="t"><thead><tr><th>#</th><th>Skill</th><th class="hide-sm">Source tag</th><th>Your answer</th><th>Correct</th><th>Time</th><th></th></tr></thead><tbody>';
   rows.forEach(r=>{const q=r.q;
     const corr=q.a?'<b>'+esc(q.ad||q.a)+'</b>':'<span class="pillwarn">Answer coming soon</span>';
-    const res={ok:'<span class="pillok">✓ Correct</span>',bad:'<span class="pillbad">✗ Wrong</span>',skip:'<span class="sub">Skipped</span>',pend:'<span class="pillwarn">Pending</span>'}[r.v];
+    const res={ok:'<span class="pillok">✓ Correct</span>',bad:'<span class="pillbad">✗ Wrong</span>',skip:'<span class="sub">'+(timed?'Blank':'Skipped')+'</span>',pend:'<span class="pillwarn">Pending</span>'}[r.v];
     h+='<tr class="click" data-rev="'+r.i+'" tabindex="0"><td>'+(r.i+1)+(r.it.flag?' <span style="color:#d93025" title="Marked for review">⚑</span>':'')+'</td><td>'+esc(q.sk.join(', '))+(q.unc?' <span class="pillwarn" title="unconfirmed key">(unconfirmed key)</span>':'')+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+esc(r.it.pick||'—')+'</td><td>'+corr+'</td><td>'+(r.it.t?fmt(r.it.t):'—')+'</td><td>'+res+'</td></tr>';});
   h+='</tbody></table></div>';
   $('r-body').innerHTML=h;show('results');
