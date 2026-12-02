@@ -122,6 +122,11 @@ table.dtab th{background:var(--bg2)}
 .markbtn.on{color:#b45309;font-weight:700}
 body.dark .markbtn.on{color:#fbbf24}
 .markbtn.on svg{fill:currentColor}
+.rmbtn{border:1px solid var(--bad);background:var(--bg);color:var(--bad);border-radius:6px;padding:4px 12px;font-size:13px;font-weight:700}
+.rmbtn:hover{background:var(--bad-bg)}
+.rmbtn.restore{color:var(--ok);border-color:var(--ok)}
+.rmbtn.restore:hover{background:var(--ok-bg)}
+.nq.rm{opacity:.45;text-decoration:line-through}
 .abc{margin-left:auto;border:1px solid var(--border);background:var(--bg);border-radius:6px;padding:3px 8px;font-size:13px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
 .abc s{text-decoration-thickness:2px}
 .abc.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
@@ -246,7 +251,8 @@ table.t tr.click:hover{background:var(--bg2)}
 .seg button{background:var(--bg);border:none;padding:7px 14px;font-size:13px;font-weight:600}
 .seg button.on{background:var(--accent);color:var(--accent-text)}
 .pillok{color:var(--ok);font-weight:700}.pillbad{color:var(--bad);font-weight:700}.pillwarn{color:var(--warn);font-weight:700}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--pill);color:var(--pill-text);padding:10px 18px;border-radius:20px;font-size:14px;z-index:4000;display:none;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--pill);color:var(--pill-text);padding:10px 18px;border-radius:20px;font-size:14px;z-index:4000;display:none;align-items:center;gap:12px;max-width:90vw}
+.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;padding:0;cursor:pointer}
 .imgview{max-width:100%;height:auto;display:block;margin:10px auto;background:#fff}
 .err{padding:40px;text-align:center}
 .kbd{font-size:12px;color:var(--muted)}
@@ -305,6 +311,7 @@ table.t tr.click:hover{background:var(--bg2)}
     <div class="spacer"></div>
     <button class="btn" id="h-wrong">Wrong answers <span class="count" id="h-wrong-n">0</span></button>
     <button class="btn" id="h-marked">Marked <span class="count" id="h-marked-n">0</span></button>
+    <button class="btn" id="h-removed">Removed <span class="count" id="h-removed-n">0</span></button>
     <button class="btn" id="h-stats">Stats</button>
     <button class="btn" id="h-set">Settings</button>
     <button class="btn" id="h-theme" aria-label="Toggle dark mode">Dark</button>
@@ -348,6 +355,7 @@ table.t tr.click:hover{background:var(--bg2)}
       <div class="qhead">
         <div class="qnum" id="q-num">1</div>
         <button class="markbtn" id="q-mark" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Mark for Review</span></button>
+        <button class="rmbtn" id="q-remove" type="button" title="Remove this question so it never comes up again">Remove</button>
         <button class="abc" id="q-abc" aria-pressed="false" title="Cross out answer choices"><s>ABC</s></button>
       </div>
       <div class="meta" id="q-meta"></div>
@@ -384,6 +392,11 @@ table.t tr.click:hover{background:var(--bg2)}
   <div class="scroll"><div class="wrap" id="mk-body"></div></div>
 </section>
 
+<!-- ============ REMOVED ============ -->
+<section id="removed" class="screen" aria-label="Removed questions">
+  <header class="topbar"><div class="brand"><i></i><span>Removed questions</span></div><div class="spacer"></div><button class="btn" id="rm-restore-all">Restore all</button><button class="btn" id="rm-home">Home</button></header>
+  <div class="scroll"><div class="wrap" id="rm-body"></div></div>
+</section>
 
 <!-- ============ STATS ============ -->
 <section id="stats" class="screen" aria-label="Statistics">
@@ -438,7 +451,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=15"></script>
+<script src="bluebook_math_v1_data/bank.js?v=16"></script>
 <script>
 (function(){
 'use strict';
@@ -474,7 +487,8 @@ function grade(q,p){
 const LS='bbmath2:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
-let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},load('prog',{}));
+let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}},load('prog',{}));
+if(!PR.removed)PR.removed={};
 let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true},load('settings',{}));
 (function(){const OLD=["2026 Nov Full", "Advanced set 10[@sat_800]", "AlbertSAT 2026 MATH NOVEMBER PRED", "AlbertSAT 2026 OCT INT MATH M1 M2", "AlbertSAT 2026 October MATH + VERB", "AlbertSAT US MATH M1+M2", "AlbertSAT US VER 2026 SEPT", "AlbertSAT_Full_Practice_Test", "AlbertSAT_Test2_Full_Practice_Test", "Booster test 1 @sat_800", "Copy of new_math_questions_only", "EliteXSAT-November-2026-Prediction", "FlashSAT-November-2026-Form-A", "FlashSAT-November-2026-Form-B", "Geometry and trigonimetry selection by Mr.Yokubjon[@sat_800]", "Hard SAT 150 Questions (1)", "June Prediction", "JuneCollection", "Lesson 19 test", "Lesson 20 test", "Marathon 4.0 Sample Webinar", "Masters set 1", "MiniSET_1[@sat_800]", "Planck set 1 by Mr.Yokubjon[@sat_800]_2edit", "ProTest1_Mr.Yokubjon", "Sprint Day 1_edited", "Training_set_5[@sat_800]", "sphere cylinder"];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
@@ -496,7 +510,9 @@ regrade();
 
 /* ---------- helpers ---------- */
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2600);}
+function toast(m,undo){const t=$('toast');t.textContent='';const sp=document.createElement('span');sp.textContent=m;t.appendChild(sp);
+  if(typeof undo==='function'){const b=document.createElement('button');b.type='button';b.textContent='Undo';b.onclick=ev=>{ev.stopPropagation();clearTimeout(toast._t);t.style.display='none';undo();};t.appendChild(b);}
+  t.style.display='flex';clearTimeout(toast._t);toast._t=setTimeout(()=>{t.style.display='none';},typeof undo==='function'?7000:2600);}
 function hidePop(){}
 let pend=null;
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));cur=id;if(id!=='quiz'){swFlush();hidePop();}}
@@ -522,6 +538,72 @@ function isMarked(id){return !!markedEntry(id);}
 function markedIds(){const seen=new Set();return Object.keys(PR.marked||{}).map(canonId).filter(id=>{if(!BY[id]||seen.has(String(id)))return false;seen.add(String(id));return true;}).sort((a,b)=>((markedEntry(b)||{}).ts||0)-((markedEntry(a)||{}).ts||0));}
 function setMarked(id,on){if(!PR.marked)PR.marked={};id=canonId(id);if(on)PR.marked[id]={ts:Date.now()};else{delete PR.marked[id];delete PR.marked[String(id)];}saveP();}
 function flagged(it){return !!(it&&(it.flag||isMarked(it.id)));}
+function removedEntry(id){const m=PR.removed||{};if(m[id])return m[id];if(m[String(id)])return m[String(id)];const n=+id;if(id!==''&&!isNaN(n)&&m[n])return m[n];}
+function isRemoved(id){return !!removedEntry(id);}
+function removedIds(){const seen=new Set();return Object.keys(PR.removed||{}).map(canonId).filter(id=>{if(!BY[id]||seen.has(String(id)))return false;seen.add(String(id));return true;}).sort((a,b)=>((removedEntry(b)||{}).ts||0)-((removedEntry(a)||{}).ts||0));}
+function setRemoved(id,on){if(!PR.removed)PR.removed={};id=canonId(id);if(on)PR.removed[id]={ts:Date.now()};else{delete PR.removed[id];delete PR.removed[String(id)];}saveP();}
+function liveItems(set){return (set.items||[]).filter(it=>!it.removed);}
+function nextLiveIdx(set,from,dir){const items=set.items||[];if(dir>0){for(let i=from+1;i<items.length;i++)if(!items[i].removed)return i;}else{for(let i=from-1;i>=0;i--)if(!items[i].removed)return i;}return -1;}
+let undoRemove=null;
+function undoLastRemove(){
+  const u=undoRemove;undoRemove=null;if(!u)return;
+  setRemoved(u.id,false);
+  if(u.item&&u.set){
+    const set=u.set;
+    if(u.spliced){
+      const idx=Math.max(0,Math.min(u.idx,set.items.length));
+      set.items.splice(idx,0,u.item);
+      if((!SET||SET.ended)&&!set.ended){SET=set;saveSet();}
+      else if(SET===set)saveSet();
+      if(V&&V.set===set){V.idx=idx;if(cur==='quiz')renderQ();else if(!set.ended)openSet(set,idx,!!u.review,u.preview);}
+      else if(!set.ended)openSet(set,idx,false,false);
+    }else{
+      const it=set.items[u.idx];
+      if(it&&String(it.id)===String(u.id)){it.removed=false;it.pick=u.item.pick;it.t=u.item.t;it.flag=u.item.flag;}
+      if(SET===set&&!set.ended)saveSet();
+      else if(V&&V.set===set&&V.review&&set===LAST)saveLast();
+      if(V&&V.set===set){V.idx=u.idx;if(cur==='quiz')renderQ();else openSet(set,u.idx,!!V.review,V.preview);}
+    }
+  }
+  toast('Question restored.');
+  if(cur==='home')renderHome();
+  if(cur==='removed')renderRemoved();
+  if(cur==='settings')renderSettings();
+  if(cur==='wrong')renderWrong();
+  if(cur==='marked')renderMarked();
+}
+function removeCurrent(){
+  if(!V)return;
+  const it=curItem();if(!it)return;
+  const id=canonId(it.id);
+  if(it.removed||isRemoved(id)){
+    if(undoRemove&&canonId(undoRemove.id)===id){undoLastRemove();return;}
+    it.removed=false;setRemoved(id,false);
+    if(!V.review&&V.set===SET)saveSet();
+    else if(V.review&&V.set===LAST)saveLast();
+    toast('Question restored.');renderQ(true);
+    if(cur==='removed')renderRemoved();
+    return;
+  }
+  swFlush();
+  const stash={id,item:JSON.parse(JSON.stringify(it)),idx:V.idx,set:V.set,review:!!V.review,preview:V.preview,spliced:false};
+  setRemoved(id,true);undoRemove=stash;
+  if(V.review){toast('Question removed. It won’t come up again.',undoLastRemove);renderQ(true);return;}
+  if(isTimed(V.set)||V.set.mode==='marked'){
+    it.removed=true;it.pick=null;saveSet();
+    const goTo=(()=>{const n=nextLiveIdx(V.set,V.idx,1);return n>=0?n:nextLiveIdx(V.set,V.idx,-1);})();
+    toast('Question removed. It won’t come up again.',undoLastRemove);
+    if(goTo>=0)go(goTo);else renderQ();
+    return;
+  }
+  stash.spliced=true;V.set.items.splice(V.idx,1);
+  if(V.idx>=V.set.items.length){const nid=pickNext(V.set);if(nid!=null)V.set.items.push({id:nid,pick:null,flag:isMarked(nid),t:0});}
+  saveSet();
+  toast('Question removed. It won’t come up again.',undoLastRemove);
+  if(!V.set.items.length){SET=null;saveSet();V=null;renderHome();show('home');return;}
+  if(V.idx>=V.set.items.length)V.idx=V.set.items.length-1;
+  renderQ();
+}
 
 function isTimed(set){return !!(set&&set.mode==='timed');}
 const TIMED_N=20,TIMED_SEC=30*60;
@@ -549,12 +631,12 @@ function applyClock(){
 function hasEx(q){return !!(q.ex&&String(q.ex).trim());}
 function eligibleFor(flt,skipIds){
   const sk=new Set(flt.skills),sr=new Set(flt.src),df=new Set(flt.df);
-  return BANK.filter(q=>!PR.mastered[q.id]&&q.sk.some(x=>sk.has(x))&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||hasKey(q))&&(!flt.exonly||(hasEx(q)&&hasKey(q)))&&!(skipIds&&skipIds.has(q.id)));
+  return BANK.filter(q=>!PR.mastered[q.id]&&!isRemoved(q.id)&&q.sk.some(x=>sk.has(x))&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||hasKey(q))&&(!flt.exonly||(hasEx(q)&&hasKey(q)))&&!(skipIds&&skipIds.has(q.id)));
 }
 function pickNext(set){
   const used=new Set(set.items.map(i=>i.id));
   let pool;
-  if(set.mode==='wrong') pool=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]&&!used.has(id)).map(id=>BY[id]);
+  if(set.mode==='wrong') pool=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]&&!isRemoved(id)&&!used.has(id)).map(id=>BY[id]);
   else pool=eligibleFor(set.flt,used);
   if(!pool.length)return null;
   const unseen=pool.filter(q=>!PR.seen[q.id]);
@@ -568,7 +650,7 @@ function renderHome(){
   const flt=curFlt();
   // counts per skill respect source/difficulty/key filters and exclude mastered
   const cnt={}; const sr=new Set(ST.src),df=new Set(ST.df);
-  BANK.forEach(q=>{if(!PR.mastered[q.id]&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||hasKey(q))&&(!ST.exonly||(hasEx(q)&&hasKey(q))))q.sk.forEach(x=>{cnt[x]=(cnt[x]||0)+1;});});
+  BANK.forEach(q=>{if(!PR.mastered[q.id]&&!isRemoved(q.id)&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||hasKey(q))&&(!ST.exonly||(hasEx(q)&&hasKey(q))))q.sk.forEach(x=>{cnt[x]=(cnt[x]||0)+1;});});
   let h='';
   DOMS.forEach(([d,sks])=>{
     const have=sks.filter(s=>BANK.some(q=>q.sk.includes(s))); if(!have.length)return;
@@ -585,15 +667,17 @@ function renderHome(){
   const pool=eligibleFor(flt);
   const nk=pool.filter(q=>!q.a).length;
   const nx=pool.filter(q=>hasEx(q)).length;
-  $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+(!ST.exonly&&nx?' · '+nx+' with an explanation':'')+' · '+Object.keys(PR.mastered).length+' mastered';
+  const rn=removedIds().length;
+  $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+(!ST.exonly&&nx?' · '+nx+' with an explanation':'')+' · '+Object.keys(PR.mastered).length+' mastered'+(rn?' · '+rn+' removed':'');
   $('h-start').disabled=!pool.length;
   if($('h-timed'))$('h-timed').disabled=!pool.length;
-  const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).length;
+  const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]&&!isRemoved(id)).length;
   $('h-wrong-n').textContent=wn;$('h-wrong-n').style.display=wn?'':'none';
   $('h-start-wrong').disabled=!wn;$('h-start-wrong').textContent='Practise wrong answers'+(wn?' ('+wn+')':'');
-  const mn=markedIds().length;
+  const mn=markedIds().filter(id=>!isRemoved(id)).length;
   $('h-marked-n').textContent=mn;$('h-marked-n').style.display=mn?'':'none';
   $('h-start-marked').disabled=!mn;$('h-start-marked').textContent='Practise marked'+(mn?' ('+mn+')':'');
+  if($('h-removed-n')){$('h-removed-n').textContent=rn;$('h-removed-n').style.display=rn?'':'none';}
   const rb=$('resume-box');let r='';
   if(SET&&!SET.ended&&isTimed(SET)&&remaining(SET)<=0){endSet(true);return;}
   if(SET&&!SET.ended){const ans=SET.items.filter(i=>i.pick).length;const timed=isTimed(SET);
@@ -623,8 +707,9 @@ $('h-theme').onclick=()=>{ST.dark=!ST.dark;saveS();applyTheme();};
 $('h-stats').onclick=()=>{renderStats();show('stats');};
 $('h-wrong').onclick=()=>{renderWrong();show('wrong');};
 $('h-marked').onclick=()=>{renderMarked();show('marked');};
+$('h-removed').onclick=()=>{renderRemoved();show('removed');};
 $('h-set').onclick=()=>{renderSettings();show('settings');};
-['s-home','w-home','mk-home','st-home','r-home'].forEach(i=>$(i).onclick=()=>{renderHome();show('home');});
+['s-home','w-home','mk-home','rm-home','st-home','r-home'].forEach(i=>$(i).onclick=()=>{renderHome();show('home');});
 async function startNew(mode){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
   const set={id:Date.now(),mode,flt:JSON.parse(JSON.stringify(curFlt())),items:[],idx:0,ended:false};
@@ -649,7 +734,7 @@ $('w-practice').onclick=()=>startNew('wrong');
 
 async function startMarked(){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
-  const ids=markedIds();
+  const ids=markedIds().filter(id=>!isRemoved(id));
   if(!ids.length){toast('No marked questions yet.');return;}
   const set={id:Date.now(),mode:'marked',flt:JSON.parse(JSON.stringify(curFlt())),items:ids.map(id=>({id,pick:null,flag:true,t:0})),idx:0,ended:false};
   SET=set;saveSet();openSet(set,0);
@@ -690,7 +775,7 @@ function renderQ(keep){
   $('q-num').textContent=V.idx+1;
   $('qt-title').textContent=rev?'Review · '+q.sk[0]:'SAT Math';
   const timed=isTimed(V.set);
-  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';
+  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview==='removed'?'Removed questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';
   // meta
   let m='';
   if(ST.tags||rev){m='<span class="tag src">'+esc(q.tag)+'</span>'+q.sk.slice(0,3).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+(q.df!=='Unrated'?'<span class="tag">'+q.df+'</span>':'')+(!q.a?'<span class="tag">Answer coming soon</span>':'')+(q.unc?'<span class="tag">unconfirmed key</span>':'');}
@@ -717,6 +802,11 @@ function renderQ(keep){
   $('q-mark').classList.toggle('on',fl);$('q-mark').setAttribute('aria-pressed',fl);
   $('q-mark').querySelector('span').textContent=fl?'Marked for Review':'Mark for Review';
   $('q-mark').disabled=false;
+  const isRm=!!(it.removed||isRemoved(it.id));
+  $('q-remove').textContent=isRm?'Restore':'Remove';
+  $('q-remove').classList.toggle('restore',isRm);
+  $('q-remove').title=isRm?'Put this question back in the practice pool':'Remove this question so it never comes up again';
+  $('q-remove').setAttribute('aria-label',$('q-remove').title);
   // review box
   const rb=$('q-review');
   if(rev){
@@ -734,9 +824,10 @@ function renderQ(keep){
   // bottom bar
   const n=V.set.items.length;
   $('b-navlbl').textContent=(rev||isTimed(V.set)||V.set.mode==='marked')?('Question '+(V.idx+1)+' of '+n):('Question '+(V.idx+1));
-  $('b-back').disabled=V.idx===0;
+  const skipRm=!rev&&(isTimed(V.set)||V.set.mode==='marked');
+  $('b-back').disabled=skipRm?(nextLiveIdx(V.set,V.idx,-1)<0):(V.idx===0);
   $('b-next').textContent='Next';
-  $('b-next').disabled=(rev&&V.idx===n-1)||(!rev&&(isTimed(V.set)||V.set.mode==='marked')&&V.idx===n-1);
+  $('b-next').disabled=(rev&&V.idx===n-1)||(skipRm&&nextLiveIdx(V.set,V.idx,1)<0);
   $('b-end').classList.toggle('hidden',rev);
   $('b-end').textContent=(!rev&&isTimed(V.set))?'Submit':'End set';
   $('b-results').classList.toggle('hidden',!rev);$('b-results').textContent=V.preview?'Back':'Results';
@@ -772,26 +863,30 @@ function setXo(id,i,v){const a=PR.xo[id]||(PR.xo[id]=[false,false,false,false]);
   renderQ(true);}
 $('q-abc').onclick=()=>{abcMode=!abcMode;ST.abc=abcMode;saveS();$('qmain').classList.toggle('abcmode',abcMode&&!V.review);$('q-abc').classList.toggle('on',abcMode);$('q-abc').setAttribute('aria-pressed',abcMode);};
 $('q-mark').onclick=()=>{const it=curItem();const on=!flagged(it);it.flag=on;setMarked(it.id,on);if(!V.review)saveSet();else if(V.set===LAST)saveLast();renderQ(true);};
+$('q-remove').onclick=()=>removeCurrent();
 /* navigation */
 function go(i){swFlush();V.idx=i;renderQ();}
-$('b-back').onclick=()=>{if(V.idx>0)go(V.idx-1);};
+$('b-back').onclick=()=>{
+  if(!V.review&&(isTimed(V.set)||V.set.mode==='marked')){const i=nextLiveIdx(V.set,V.idx,-1);if(i>=0)go(i);return;}
+  if(V.idx>0)go(V.idx-1);
+};
 $('b-next').onclick=()=>{
   if(V.review){if(V.idx<V.set.items.length-1)go(V.idx+1);return;}
+  if(isTimed(V.set)||V.set.mode==='marked'){const i=nextLiveIdx(V.set,V.idx,1);if(i>=0)go(i);return;}
   if(V.idx<V.set.items.length-1){go(V.idx+1);return;}
-  if(isTimed(V.set)||V.set.mode==='marked')return;
   const id=pickNext(V.set);
   if(id==null){toast(V.set.mode==='wrong'?'No more wrong answers to practise — press End set.':'No more questions match your filters — press End set.');return;}
   swFlush();V.set.items.push({id,pick:null,flag:isMarked(id),t:0});V.idx=V.set.items.length-1;saveSet();renderQ();
 };
 $('b-end').onclick=()=>endSet();
-$('b-results').onclick=()=>{if(V.preview==='marked'){renderMarked();show('marked');}else if(V.preview){renderWrong();show('wrong');}else showResults(V.set);};
+$('b-results').onclick=()=>{if(V.preview==='marked'){renderMarked();show('marked');}else if(V.preview==='removed'){renderRemoved();show('removed');}else if(V.preview){renderWrong();show('wrong');}else showResults(V.set);};
 $('b-nav').onclick=()=>{renderNav(false);$('nav-modal').classList.add('open');};
 let navFlagged=false;
 function renderNav(flagOnly){
   if(flagOnly!==undefined)navFlagged=flagOnly;
   const items=V.set.items;$('nav-title').textContent=(V.review?'Graded set':'Questions in this set')+' · '+items.length;
-  $('nav-grid').innerHTML=items.map((it,i)=>{const fl=flagged(it);if(navFlagged&&!fl)return '';let c='nq';if(it.pick)c+=' done';if(i===V.idx)c+=' cur';if(fl)c+=' flag';
-    return '<button class="'+c+'" data-go="'+i+'" aria-label="Question '+(i+1)+(it.pick?' answered':' unanswered')+(fl?', marked for review':'')+'">'+(i+1)+'</button>';}).join('')||'<p class="sub" style="grid-column:1/-1;text-align:center">No flagged questions.</p>';
+  $('nav-grid').innerHTML=items.map((it,i)=>{const fl=flagged(it);if(navFlagged&&!fl)return '';let c='nq';if(it.pick)c+=' done';if(i===V.idx)c+=' cur';if(fl)c+=' flag';if(it.removed)c+=' rm';
+    return '<button class="'+c+'" data-go="'+i+'" aria-label="Question '+(i+1)+(it.removed?' removed':it.pick?' answered':' unanswered')+(fl?', marked for review':'')+'">'+(i+1)+'</button>';}).join('')||'<p class="sub" style="grid-column:1/-1;text-align:center">No flagged questions.</p>';
   $('nav-flagged').textContent=navFlagged?'Show all':'Show flagged only';
 }
 $('nav-grid').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;$('nav-modal').classList.remove('open');go(+b.dataset.go);});
@@ -827,12 +922,14 @@ async function endSet(auto){
   const set=SET;if(!set||set.ended)return;
   swFlush();
   const timed=isTimed(set);
-  const un=set.items.filter(i=>!i.pick).length;
-  const ans=set.items.length-un;
+  const live=liveItems(set);
+  const un=live.filter(i=>!i.pick).length;
+  const ans=live.length-un;
+  const nrm=set.items.filter(i=>i.removed).length;
   if(!auto){
     const ok=timed?'Submit':'End set';
     if(!ans){ if(!(await confirmBox(timed?'Submit set':'End set','You have not answered anything. '+(timed?'Submit':'End the set')+' anyway?',ok)))return; }
-    else if(!(await confirmBox(timed?'Submit set?':'End set and grade?',ans+' answered'+(un?', '+un+(timed?' blank':' skipped'):'')+'.'+(timed?' Time remaining: '+fmt(remaining(set))+'.':' Results are shown only after you end the set.'),ok)))return;
+    else if(!(await confirmBox(timed?'Submit set?':'End set and grade?',ans+' answered'+(un?', '+un+(timed?' blank':' skipped'):'')+(nrm?', '+nrm+' removed':'')+'.'+(timed?' Time remaining: '+fmt(remaining(set))+'.':' Results are shown only after you end the set.'),ok)))return;
     if(!SET||SET.ended)return;
   }else{
     dismissConfirm();
@@ -841,7 +938,7 @@ async function endSet(auto){
   grading=true;
   swFlush();
   const ts=Date.now();
-  set.items.forEach(it=>{const q=BY[it.id];PR.seen[q.id]=1;
+  set.items.forEach(it=>{if(it.removed)return;const q=BY[it.id];PR.seen[q.id]=1;
     if(!it.pick)return;
     const c=grade(q,it.pick);
     PR.hist.push({id:q.id,sk:q.sk,dm:q.dm,src:q.src,df:q.df,pick:it.pick,c:c,t:Math.round(it.t||0),ts:ts,set:set.id});
@@ -855,24 +952,24 @@ async function endSet(auto){
   grading=false;
   showResults(LAST);
 }
-function verdict(it){const q=BY[it.id];if(!it.pick)return 'skip';if(!q.a)return 'pend';return grade(q,it.pick)?'ok':'bad';}
+function verdict(it){if(it.removed)return 'rm';const q=BY[it.id];if(!it.pick)return 'skip';if(!q.a)return 'pend';return grade(q,it.pick)?'ok':'bad';}
 function showResults(set){
   const rows=set.items.map((it,i)=>({it,i,q:BY[it.id],v:verdict(it)}));
   const n=k=>rows.filter(r=>r.v===k).length;
   const graded=n('ok')+n('bad');
   const times=rows.filter(r=>r.it.t>0&&r.it.pick).map(r=>r.it.t);
   const avg=times.length?times.reduce((a,b)=>a+b,0)/times.length:0;
-  const timed=isTimed(set),nQ=set.items.length;
+  const timed=isTimed(set),nQ=set.items.filter(it=>!it.removed).length;
   let h;
-  if(timed){const used=set.used!=null?set.used:null;h='<h1>Timed set results</h1><p class="sub"><b>'+n('ok')+' / '+nQ+'</b> · Time used: '+(used!=null?fmt(used):'—')+(set.limit?' / '+fmt(set.limit):'')+(n('skip')?' · '+n('skip')+' blank':'')+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';}
-  else h='<h1>Set results</h1><p class="sub">'+nQ+' questions · '+n('skip')+' skipped'+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';
-  h+='<div class="tiles"><div class="tile"><b>'+n('ok')+'</b><span>Correct</span></div><div class="tile"><b>'+n('bad')+'</b><span>Wrong</span></div><div class="tile"><b>'+n('skip')+'</b><span>'+(timed?'Blank':'Skipped')+'</span></div><div class="tile"><b>'+n('pend')+'</b><span>Answer coming soon</span></div><div class="tile"><b>'+(graded?Math.round(100*n('ok')/graded)+'%':'—')+'</b><span>Accuracy (graded)</span></div><div class="tile"><b>'+(avg?fmt(avg):'—')+'</b><span>Avg time / question</span></div></div>';
+  if(timed){const used=set.used!=null?set.used:null;h='<h1>Timed set results</h1><p class="sub"><b>'+n('ok')+' / '+nQ+'</b> · Time used: '+(used!=null?fmt(used):'—')+(set.limit?' / '+fmt(set.limit):'')+(n('skip')?' · '+n('skip')+' blank':'')+(n('rm')?' · '+n('rm')+' removed':'')+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';}
+  else h='<h1>Set results</h1><p class="sub">'+nQ+' questions'+(n('rm')?' · '+n('rm')+' removed':'')+' · '+n('skip')+' skipped'+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';
+  h+='<div class="tiles"><div class="tile"><b>'+n('ok')+'</b><span>Correct</span></div><div class="tile"><b>'+n('bad')+'</b><span>Wrong</span></div><div class="tile"><b>'+n('skip')+'</b><span>'+(timed?'Blank':'Skipped')+'</span></div>'+(n('rm')?'<div class="tile"><b>'+n('rm')+'</b><span>Removed</span></div>':'')+'<div class="tile"><b>'+n('pend')+'</b><span>Answer coming soon</span></div><div class="tile"><b>'+(graded?Math.round(100*n('ok')/graded)+'%':'—')+'</b><span>Accuracy (graded)</span></div><div class="tile"><b>'+(avg?fmt(avg):'—')+'</b><span>Avg time / question</span></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px"><button class="btn primary" id="r-new">New set</button>'+(n('bad')?'<button class="btn" id="r-wrong">Practise wrong answers</button>':'')+'<button class="btn" id="r-first">Review from question 1</button></div>';
   h+='<div class="card" style="padding:6px 8px"><table class="t"><thead><tr><th>#</th><th>Skill</th><th class="hide-sm">Source tag</th><th>Your answer</th><th>Correct</th><th>Time</th><th></th></tr></thead><tbody>';
   rows.forEach(r=>{const q=r.q;
     const corr=q.a?'<b>'+esc(q.ad||q.a)+'</b>':'<span class="pillwarn">Answer coming soon</span>';
-    const res={ok:'<span class="pillok">✓ Correct</span>',bad:'<span class="pillbad">✗ Wrong</span>',skip:'<span class="sub">'+(timed?'Blank':'Skipped')+'</span>',pend:'<span class="pillwarn">Pending</span>'}[r.v];
-    h+='<tr class="click" data-rev="'+r.i+'" tabindex="0"><td>'+(r.i+1)+(r.it.flag?' <span style="color:#d93025" title="Marked for review">⚑</span>':'')+'</td><td>'+esc(q.sk.join(', '))+(q.unc?' <span class="pillwarn" title="unconfirmed key">(unconfirmed key)</span>':'')+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+esc(r.it.pick||'—')+'</td><td>'+corr+'</td><td>'+(r.it.t?fmt(r.it.t):'—')+'</td><td>'+res+'</td></tr>';});
+    const res={ok:'<span class="pillok">✓ Correct</span>',bad:'<span class="pillbad">✗ Wrong</span>',skip:'<span class="sub">'+(timed?'Blank':'Skipped')+'</span>',rm:'<span class="sub">Removed</span>',pend:'<span class="pillwarn">Pending</span>'}[r.v];
+    h+='<tr class="click" data-rev="'+r.i+'" tabindex="0"><td>'+(r.i+1)+(r.it.flag?' <span style="color:#d93025" title="Marked for review">⚑</span>':'')+'</td><td>'+esc(q.sk.join(', '))+(q.unc?' <span class="pillwarn" title="unconfirmed key">(unconfirmed key)</span>':'')+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+esc(r.it.removed?'—':(r.it.pick||'—'))+'</td><td>'+(r.it.removed?'—':corr)+'</td><td>'+(r.it.t?fmt(r.it.t):'—')+'</td><td>'+res+'</td></tr>';});
   h+='</tbody></table></div>';
   $('r-body').innerHTML=h;show('results');
   $('r-new').onclick=()=>{renderHome();show('home');};
@@ -885,7 +982,7 @@ function showResults(set){
 
 /* ---------- WRONG list ---------- */
 function renderWrong(){
-  const ids=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).sort((a,b)=>PR.wrong[b].ts-PR.wrong[a].ts);
+  const ids=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]&&!isRemoved(id)).sort((a,b)=>PR.wrong[b].ts-PR.wrong[a].ts);
   let h='<h1>Wrong answers</h1><p class="sub">Every question you got wrong when a set was graded is saved here. Answer one correctly in a set and it leaves this list for good.</p>';
   if(!ids.length)h+='<div class="card" style="margin-top:16px"><p class="sub">Nothing here yet — nice. Wrong answers will appear after you end a set.</p></div>';
   else{h+='<div class="card" style="padding:6px 8px;margin-top:14px"><table class="t"><thead><tr><th>Skill</th><th class="hide-sm">Source</th><th>Question</th><th>You picked</th><th></th></tr></thead><tbody>';
@@ -899,7 +996,7 @@ function renderWrong(){
 }
 
 function renderMarked(){
-  const ids=markedIds();
+  const ids=markedIds().filter(id=>!isRemoved(id));
   let h='<h1>Marked questions</h1><p class="sub">Questions you flag with <b>Mark for Review</b> are saved here and stay after a set ends. Unmark one to drop it from this list.</p>';
   if(!ids.length)h+='<div class="card" style="margin-top:16px"><p class="sub">Nothing marked yet. Flag a question during practice or a timed set and it will show up here.</p></div>';
   else{h+='<div class="card" style="padding:6px 8px;margin-top:14px"><table class="t"><thead><tr><th>Skill</th><th class="hide-sm">Source</th><th>Question</th><th></th></tr></thead><tbody>';
@@ -911,6 +1008,26 @@ function renderMarked(){
     const tr=e.target.closest('[data-open]');if(!tr)return;const id=canonId(tr.dataset.open);
     openSet({id:0,mode:'preview',items:[{id,pick:null,flag:true,t:0}]},0,true,'marked');};
 }
+
+function renderRemoved(){
+  const ids=removedIds();
+  let h='<h1>Removed questions</h1><p class="sub">Questions you removed with the <b>Remove</b> button are kept out of practice, timed sets, and the wrong and marked lists. Restore one to put it back in the pool.</p>';
+  if(!ids.length)h+='<div class="card" style="margin-top:16px"><p class="sub">Nothing removed yet. Press Remove on a question you already know and it will show up here.</p></div>';
+  else{h+='<div class="card" style="padding:6px 8px;margin-top:14px"><table class="t"><thead><tr><th>Skill</th><th class="hide-sm">Source</th><th>Question</th><th></th></tr></thead><tbody>';
+    ids.forEach(id=>{const q=BY[id];h+='<tr data-open="'+esc(String(id))+'" class="click"><td>'+esc(q.sk.join(', '))+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+'<img src="'+DATA+'img/'+q.img+'" alt="" loading="lazy" style="height:48px;max-width:260px;object-fit:cover;object-position:top left;background:#fff">'+'</td><td><button class="btn" data-restore="'+esc(String(id))+'" aria-label="Restore this question">Restore</button></td></tr>';});
+    h+='</tbody></table></div>';}
+  $('rm-body').innerHTML=h;
+  const all=$('rm-restore-all');if(all)all.disabled=!ids.length;
+  const tb=$('rm-body').querySelector('tbody');
+  if(tb)tb.onclick=e=>{const rs=e.target.closest('[data-restore]');if(rs){e.stopPropagation();setRemoved(rs.dataset.restore,false);renderRemoved();return;}
+    const tr=e.target.closest('[data-open]');if(!tr)return;const id=canonId(tr.dataset.open);
+    openSet({id:0,mode:'preview',items:[{id,pick:null,flag:isMarked(id),t:0,removed:true}]},0,true,'removed');};
+}
+$('rm-restore-all').onclick=async()=>{
+  const n=removedIds().length;if(!n)return;
+  if(!(await confirmBox('Restore all removed','Put all '+n+' removed question'+(n===1?'':'s')+' back in the practice pool?','Restore all')))return;
+  PR.removed={};saveP();renderRemoved();toast('All removed questions restored.');
+};
 
 /* ---------- STATS ---------- */
 let statTab='sk';
@@ -983,8 +1100,8 @@ function renderSettings(){
   const nk=BANK.filter(q=>!q.a).length;
   let h='<h1>Settings</h1>';
   h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Display</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="se-theme">'+(ST.dark?'Switch to light mode':'Switch to dark mode')+'</button><button class="btn" id="se-sw">'+(ST.sw?'Hide':'Show')+' stopwatch</button><button class="btn" id="se-tags">'+(ST.tags?'Hide':'Show')+' source tags in questions</button><button class="btn" id="se-fm">Text A−</button><button class="btn" id="se-fp">Text A+</button></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Progress</h2><p class="sub">'+Object.keys(PR.mastered).length+' questions mastered (never repeated) · '+Object.keys(PR.wrong).filter(i=>!PR.mastered[i]).length+' in the wrong list · '+markedIds().length+' marked · '+PR.hist.length+' answers recorded · '+Object.keys(PR.ann).length+' questions with highlights.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
-    '<button class="btn" id="se-r-m">Let correct questions repeat again</button><button class="btn" id="se-r-w">Clear wrong list</button><button class="btn" id="se-r-k">Clear marked list</button><button class="btn" id="se-r-h">Clear stats history</button><button class="btn" id="se-r-a">Clear highlights &amp; cross-outs</button><button class="btn danger" id="se-r-all">Reset everything</button></div>'+
+  h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Progress</h2><p class="sub">'+Object.keys(PR.mastered).length+' questions mastered (never repeated) · '+Object.keys(PR.wrong).filter(i=>!PR.mastered[i]&&!isRemoved(i)).length+' in the wrong list · '+markedIds().filter(id=>!isRemoved(id)).length+' marked · '+removedIds().length+' removed · '+PR.hist.length+' answers recorded · '+Object.keys(PR.ann).length+' questions with highlights.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
+    '<button class="btn" id="se-r-m">Let correct questions repeat again</button><button class="btn" id="se-r-w">Clear wrong list</button><button class="btn" id="se-r-k">Clear marked list</button><button class="btn" id="se-r-rm">Restore all removed</button><button class="btn" id="se-r-h">Clear stats history</button><button class="btn" id="se-r-a">Clear highlights &amp; cross-outs</button><button class="btn danger" id="se-r-all">Reset everything</button></div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="se-exp">Export progress (JSON)</button><label class="btn" style="margin:0;cursor:pointer">Import progress<input type="file" id="se-imp" accept="application/json" hidden></label></div></div>';
   h+=syncCardHtml();
   h+='<div class="card" style="margin-top:14px"><h2 style="margin-top:0">About this bank</h2><p class="sub">'+BANK.length+' SAT Math questions · '+(BANK.length-nk)+' with an answer key · '+nk+' show “Answer coming soon” and are graded automatically once a key is added. Difficulty comes only from the source or module label. Works fully offline; only the Desmos calculator needs internet.</p></div>';
@@ -997,11 +1114,12 @@ function renderSettings(){
   rs('se-r-m','Reset mastered','Correctly answered questions will be able to appear again.',()=>{PR.mastered={};});
   rs('se-r-w','Clear wrong list','Remove all questions from the Wrong-answers list?',()=>{PR.wrong={};});
   rs('se-r-k','Clear marked list','Remove all questions from the Marked list?',()=>{PR.marked={};});
+  rs('se-r-rm','Restore all removed','Put every removed question back in the practice pool?',()=>{PR.removed={};});
   rs('se-r-h','Clear stats','Delete all recorded answers and times?',()=>{PR.hist=[];});
   rs('se-r-a','Clear highlights','Delete all highlights, notes and cross-outs?',()=>{PR.ann={};PR.xo={};});
   b('se-r-all',async()=>{if(await confirmBox('Reset everything','Deletes all progress, highlights and settings on this device.','Reset')){await wipeCloud();Object.keys(localStorage).filter(k=>k.startsWith(LS)).forEach(k=>localStorage.removeItem(k));location.reload();}});
   b('se-exp',()=>{const blob=new Blob([JSON.stringify({prog:PR,settings:ST,last:LAST})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bluebook_math_progress.json';a.click();});
-  $('se-imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.prog){PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},d.prog);saveP();}if(d.settings){ST=Object.assign(ST,d.settings);saveS();}if(d.last){LAST=d.last;saveLast();}regrade();applyTheme();renderSettings();toast('Progress imported');}catch(x){toast('Invalid file');}};r.readAsText(f);};
+  $('se-imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.prog){PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}},d.prog);if(!PR.removed)PR.removed={};saveP();}if(d.settings){ST=Object.assign(ST,d.settings);saveS();}if(d.last){LAST=d.last;saveLast();}regrade();applyTheme();renderSettings();toast('Progress imported');}catch(x){toast('Invalid file');}};r.readAsText(f);};
 }
 
 
@@ -1085,7 +1203,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- cloud sync (Supabase, optional) ---------- */
 var SB_URL='https://tborxanqbjazgehkfuua.supabase.co', SB_KEY='sb_publishable_-Z_tohZnOPQ61t1EyP8M_A_-LoZ4hwE', APPKEY='math';
 var SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
-var MAPS=['mastered','wrong','ann','xo','seen','marked'];
+var MAPS=['mastered','wrong','ann','xo','seen','marked','removed'];
 var MT=(function(){let m=null;try{m=JSON.parse(localStorage.getItem(LS+'mt')||'null');}catch(e){}m=m||{};MAPS.forEach(k=>{m[k]=m[k]||{};});m.histCut=m.histCut||0;m.all=m.all||0;return m;})();
 var SH=null, sb=null, SUSER=null, STOK=null, SSTATUS='Not signed in – progress is saved on this device only.', SBUSY=false, SAGAIN=false, SPUSHT=null, SUPD=null, SDIRTY=false;
 const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
@@ -1106,15 +1224,15 @@ function syncHook(k){ if(!SH)return; let ch=false; if(k==='prog')ch=syncTrack();
 function syncSchedule(){ if(!SUSER)return; clearTimeout(SPUSHT); SPUSHT=setTimeout(syncNow,4000); }
 function syncUnion(m,a,b){
   if(m==='mastered')return Math.max(+a||0,+b||0);
-  if(m==='wrong'||m==='marked')return ((a&&a.ts)||0)>=((b&&b.ts)||0)?a:b;
+  if(m==='wrong'||m==='marked'||m==='removed')return ((a&&a.ts)||0)>=((b&&b.ts)||0)?a:b;
   if(m==='xo'){const r=[0,1,2,3].map(i=>!!((a&&a[i])||(b&&b[i])));return r;}
   if(m==='ann'){const o=(a||[]).slice(),ids=new Set(o.map(x=>String(x.id)));(b||[]).forEach(x=>{if(!ids.has(String(x.id)))o.push(x);});return o;}
   return 1;
 }
 function syncMerge(c){
   const cp=c.prog||{}, cm=c.mt||{}, all=Math.max(MT.all||0,cm.all||0);
-  const out={mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}}, omt={histCut:Math.max(MT.histCut||0,cm.histCut||0),all:all};
-  const tsOf=(m,v)=>m==='mastered'?(+v||0):(m==='wrong'||m==='marked')?((v&&v.ts)||0):0;
+  const out={mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}}, omt={histCut:Math.max(MT.histCut||0,cm.histCut||0),all:all};
+  const tsOf=(m,v)=>m==='mastered'?(+v||0):(m==='wrong'||m==='marked'||m==='removed')?((v&&v.ts)||0):0;
   MAPS.forEach(m=>{
     const L=PR[m]||{},C=cp[m]||{},lm=MT[m]||{},cmm=cm[m]||{}; omt[m]={};
     new Set([...Object.keys(L),...Object.keys(C),...Object.keys(lm),...Object.keys(cmm)]).forEach(k=>{
@@ -1134,7 +1252,7 @@ function syncMerge(c){
   return {prog:out,mt:omt,last:last};
 }
 function syncDoc(){ return {v:1,app:APPKEY,prog:PR,mt:MT,last:LAST||null}; }
-function syncRefreshUI(){ try{ if(cur==='home')renderHome(); else if(cur==='stats')renderStats(); else if(cur==='wrong')renderWrong(); else if(cur==='marked')renderMarked(); else if(cur==='settings')renderSettings(); }catch(e){} }
+function syncRefreshUI(){ try{ if(cur==='home')renderHome(); else if(cur==='stats')renderStats(); else if(cur==='wrong')renderWrong(); else if(cur==='marked')renderMarked(); else if(cur==='removed')renderRemoved(); else if(cur==='settings')renderSettings(); }catch(e){} }
 function syncSet(t){ SSTATUS=t; const el=document.getElementById('sy-st'); if(el)el.textContent=t; }
 function syncLoadSDK(){ return new Promise((res,rej)=>{ if(window.supabase&&window.supabase.createClient)return res(); const s=document.createElement('script'); s.src=SDK_URL; s.crossOrigin='anonymous'; s.onload=()=>res(); s.onerror=()=>rej(new Error('offline')); document.head.appendChild(s); }); }
 async function syncNow(){
@@ -1147,7 +1265,7 @@ async function syncNow(){
       const c=r.data.data, m=syncMerge(c);
       const localChanged=stable([m.prog,m.last])!==stable([PR,LAST||null])||stable(m.mt)!==stable(MT);
       if(localChanged){
-        PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},m.prog); MT=m.mt; LAST=m.last||null;
+        PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}},m.prog); if(!PR.removed)PR.removed={}; MT=m.mt; LAST=m.last||null;
         persistMT(); SH=null; save('prog',PR); save('last',LAST); SH=mkShadow(); regrade(); SH=mkShadow(); applied=true;
       }
       needPush=stable([PR,MT,LAST||null])!==stable([c.prog,c.mt,c.last||null]);
@@ -1171,7 +1289,7 @@ function syncFlush(){
 }
 async function wipeCloud(){
   if(!sb||!SUSER)return;
-  try{ const now=Date.now(); const doc={v:1,app:APPKEY,prog:{mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},mt:{mastered:{},wrong:{},ann:{},xo:{},seen:{},marked:{},histCut:now,all:now},last:null};
+  try{ const now=Date.now(); const doc={v:1,app:APPKEY,prog:{mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}},mt:{mastered:{},wrong:{},ann:{},xo:{},seen:{},marked:{},removed:{},histCut:now,all:now},last:null};
     await sb.from('progress').upsert({user_id:SUSER.id,app:APPKEY,data:doc,updated_at:new Date().toISOString()},{onConflict:'user_id,app'}); }catch(e){}
 }
 function syncCardHtml(){
@@ -1217,7 +1335,7 @@ applyTheme();renderHome();
 if(SET&&SET.ended){SET=null;saveSet();}
 syncInit();
 window.addEventListener('resize',()=>applyTheme());
-window.__bb={grade,BANK,BY,get PR(){return PR;},get SET(){return SET;},get LAST(){return LAST;},get ST(){return ST;},get V(){return V;},LET};
+window.__bb={grade,BANK,BY,get PR(){return PR;},get SET(){return SET;},get LAST(){return LAST;},get ST(){return ST;},get V(){return V;},LET,isRemoved,removedIds,setRemoved,removeCurrent,undoLastRemove};
 })();
 </script>
 </body>
