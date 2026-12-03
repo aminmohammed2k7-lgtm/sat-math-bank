@@ -451,7 +451,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=17"></script>
+<script src="bluebook_math_v1_data/bank.js?v=20"></script>
 <script>
 (function(){
 'use strict';
@@ -518,7 +518,7 @@ function toast(m,undo){const t=$('toast');t.textContent='';const sp=document.cre
   t.style.display='flex';clearTimeout(toast._t);toast._t=setTimeout(()=>{t.style.display='none';},typeof undo==='function'?7000:2600);}
 function hidePop(){}
 let pend=null;
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));cur=id;if(id!=='quiz'){swFlush();hidePop();}}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));cur=id;if(id!=='quiz'){swFlush();hidePop();if(typeof setCalcOpen==='function')setCalcOpen(false);}}
 let cur='home';
 let confDone=null;
 function confirmBox(t,m,ok){return new Promise(res=>{if(confDone)confDone(false);
@@ -1102,17 +1102,46 @@ function renderStats(){
 function annList(){return [];}
 
 /* ---------- Desmos calculator (only external dependency, loaded on demand) ---------- */
-let calcObj=null,calcLoading=false;
+let calcObj=null,calcLoading=false,calcState=null;
 const DESMOS='https://www.desmos.com/api/v1.11/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6';
-function initCalc(){const host=$('calc-host');host.style.display='block';host.style.padding='0';host.style.overflow='hidden';host.innerHTML='';try{const fine=window.matchMedia('(pointer: fine)').matches;calcObj=window.Desmos.GraphingCalculator(host,{autosize:false,expressions:true,expressionsCollapsed:false,keypad:!fine,regressionTemplates:true});const root=host.firstElementChild;if(root){root.style.position='absolute';root.style.left='0';root.style.top='0';root.style.width='100%';root.style.height='100%';}requestAnimationFrame(()=>{try{calcObj&&calcObj.resize();}catch(e){}});}catch(e){calcFail();}}
-function calcFail(){calcLoading=false;const host=$('calc-host');host.style.display='flex';host.style.padding='16px';host.innerHTML='<div><p><b>The calculator needs an internet connection.</b></p><p style="margin:8px 0">Everything else works offline.</p><button class="btn" id="calc-retry">Try again</button></div>';$('calc-retry').onclick=loadCalc;}
-function loadCalc(){
-  if(window.Desmos){if(!calcObj)initCalc();return;}
-  if(calcLoading)return;calcLoading=true;$('calc-host').innerHTML='<p>Loading Desmos…</p>';
-  const s=document.createElement('script');s.src=DESMOS;s.onload=()=>{calcLoading=false;initCalc();};s.onerror=()=>{s.remove();calcFail();};document.head.appendChild(s);
+function calcPageHtml(){
+  const fine=window.matchMedia('(pointer: fine)').matches;
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,#c{margin:0;height:100%;width:100%;overflow:hidden}</style></head><body><div id="c"></div><script>(function(){function fail(){parent.postMessage({type:"calcFail"},"*");}var s=document.createElement("script");s.src="'+DESMOS+'";s.onerror=fail;s.onload=function(){try{var calc=window.Desmos.GraphingCalculator(document.getElementById("c"),{autosize:false,expressions:true,expressionsCollapsed:false,keypad:'+(!fine)+',regressionTemplates:true});function send(){try{parent.postMessage({type:"calcState",state:calc.getState()},"*");}catch(x){}}try{calc.observeEvent("change",send);}catch(x){}window.addEventListener("message",function(e){if(!e.data)return;if(e.data==="resize"||e.data.type==="resize"){try{calc.resize();}catch(x){}}if(e.data.type==="setState"){try{calc.setState(e.data.state);}catch(x){}}if(e.data.type==="getState")send();});parent.postMessage({type:"calcReady"},"*");}catch(e){fail();}};document.head.appendChild(s);})();<\/script></body></html>';
 }
-$('t-calc').onclick=()=>{const o=$('calc-panel').classList.toggle('open');$('t-calc').classList.toggle('active',o);if(o){loadCalc();requestAnimationFrame(()=>{if(calcObj&&calcObj.resize)try{calcObj.resize();}catch(e){}});}};
-$('calc-x').onclick=()=>{$('calc-panel').classList.remove('open');$('t-calc').classList.remove('active');};
+function initCalc(){
+  const host=$('calc-host');
+  host.style.display='block';host.style.padding='0';host.style.overflow='hidden';host.style.position='relative';
+  host.innerHTML='';
+  const iframe=document.createElement('iframe');
+  iframe.id='calc-frame';iframe.title='Desmos Graphing Calculator';
+  iframe.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;border:0;';
+  const onMsg=function(e){
+    if(e.source!==iframe.contentWindow)return;
+    if(!e.data)return;
+    if(e.data.type==='calcReady'){calcLoading=false;try{if(calcState)iframe.contentWindow.postMessage({type:'setState',state:calcState},'*');iframe.contentWindow.postMessage('resize','*');}catch(x){}}
+    if(e.data.type==='calcState')calcState=e.data.state;
+    if(e.data.type==='calcFail')calcFail();
+  };
+  window.addEventListener('message',onMsg);
+  calcObj={resize(){try{iframe.contentWindow&&iframe.contentWindow.postMessage('resize','*');}catch(e){}},destroy(){window.removeEventListener('message',onMsg);try{iframe.src='about:blank';iframe.remove();}catch(e){}},_iframe:iframe};
+  host.appendChild(iframe);
+  try{iframe.srcdoc=calcPageHtml();}catch(e){calcFail();return;}
+}
+function stopCalc(){
+  if(calcObj){try{calcObj._iframe&&calcObj._iframe.contentWindow&&calcObj._iframe.contentWindow.postMessage({type:'getState'},'*');}catch(e){}try{calcObj.destroy();}catch(e){}}
+  calcObj=null;calcLoading=false;
+  const host=$('calc-host');if(host)host.innerHTML='';
+  document.querySelectorAll('p.dcg-aria-alert').forEach(n=>n.remove());
+}
+function setCalcOpen(o){const want=!!o,is=$('calc-panel').classList.contains('open');$('calc-panel').classList.toggle('open',want);$('t-calc').classList.toggle('active',want);if(want){if(!is||!calcObj)loadCalc();requestAnimationFrame(()=>{if(calcObj&&calcObj.resize)try{calcObj.resize();}catch(e){}});}else stopCalc();}
+function calcFail(){calcLoading=false;stopCalc();const host=$('calc-host');host.style.display='flex';host.style.padding='16px';host.innerHTML='<div><p><b>The calculator needs an internet connection.</b></p><p style="margin:8px 0">Everything else works offline.</p><button class="btn" id="calc-retry">Try again</button></div>';$('calc-retry').onclick=()=>{calcState=calcState;loadCalc();};}
+function loadCalc(){
+  if(calcObj){try{calcObj.resize();}catch(e){}return;}
+  if(calcLoading)return;calcLoading=true;$('calc-host').style.display='block';$('calc-host').innerHTML='<p style="padding:16px">Loading Desmos…</p>';
+  initCalc();
+}
+$('t-calc').onclick=()=>setCalcOpen(!$('calc-panel').classList.contains('open'));
+$('calc-x').onclick=()=>setCalcOpen(false);
 
 /* ---------- more / original / settings ---------- */
 $('t-more').onclick=()=>$('more-modal').classList.add('open');
