@@ -200,11 +200,11 @@ span.ah.hasnote{box-shadow:0 2px 0 0 #e8710a}
 .annrow{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:14px}
 .annrow q{display:block;font-family:var(--serif);margin-bottom:6px;padding-left:6px;border-left:4px solid #ffe066;quotes:none}
 .annrow textarea{width:100%;min-height:50px;font:13px var(--sans);padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)}
-#calc-panel{display:none;flex:0 0 38%;border-right:1px solid var(--border);flex-direction:column;min-width:260px}
+#calc-panel{display:none;flex:0 0 38%;border-right:1px solid var(--border);flex-direction:column;min-width:260px;min-height:0;overflow:hidden}
 #calc-panel.open{display:flex}
 #calc-panel header{background:#1b1b1f;color:#fff;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
 #calc-panel header button{background:none;border:none;color:#fff;font-size:20px}
-#calc-host{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--muted);font-size:14px}
+#calc-host{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden;display:block;padding:0;color:var(--muted);font-size:14px;text-align:center}
 #calc-divider{display:none;flex:0 0 8px;width:8px;background:#b8bec8;cursor:col-resize;touch-action:none;user-select:none;-webkit-user-select:none;z-index:5;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
 #calc-panel.open + #calc-divider{display:block}
 #calc-divider::before{content:"";position:absolute;top:50%;left:50%;width:2px;height:28px;transform:translate(-50%,-50%);border-radius:1px;background:repeating-linear-gradient(to bottom,#4b5563 0 2px,transparent 2px 5px);pointer-events:none}
@@ -451,7 +451,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_math_v1_data/bank.js?v=16"></script>
+<script src="bluebook_math_v1_data/bank.js?v=17"></script>
 <script>
 (function(){
 'use strict';
@@ -465,7 +465,8 @@ const DOMN=['Algebra','Advanced Math','Problem-Solving and Data Analysis','Geome
 const DOMS=DOMN.map(d=>[d,[...new Set([].concat(...BANK.map(q=>q.sk.filter((x,i)=>q.sd[i]===d))))].sort()]);
 const ALLSK=[].concat(...DOMS.map(d=>d[1]));
 const DFS=['Easier','Harder','Hard','Unrated'];
-const SRCS=[...new Set(BANK.map(q=>q.src))].sort((a,b)=>BANK.filter(q=>q.src===b).length-BANK.filter(q=>q.src===a).length);
+const _srcN={};BANK.forEach(q=>{_srcN[q.src]=(_srcN[q.src]||0)+1;});
+const SRCS=Object.keys(_srcN).sort((a,b)=>_srcN[b]-_srcN[a]);
 const LET='ABCD';
 
 
@@ -474,11 +475,12 @@ function numVal(t){t=String(t).replace(/\u2212/g,'-').replace(/[\s,]/g,'');let m
   if(m=t.match(/^([+-]?)(\d*\.?\d+)\/(\d*\.?\d+)$/)){const d=parseFloat(m[3]);if(!d)return null;return (m[1]==='-'?-1:1)*parseFloat(m[2])/d;}
   if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t))return parseFloat(t);return null;}
 function grade(q,p){
-  if(!q.a||!p)return null;
+  if(!q||!q.a||!p)return null;
   if(q.ty==='mc'||(q.ty==='none'))return p===q.a;
   const s=numVal(p);if(s===null)return false;
   const t=String(p).replace(/[\s,]/g,'');const dm=t.match(/\.(\d+)$/);const d=dm?dm[1].length:0;
-  return q.k.some(k=>{const v=numVal(k);if(v===null)return false;
+  const keys=Array.isArray(q.k)?q.k:(q.k==null||q.k===''?(q.a==null?[]:[q.a]):[q.k]);
+  return keys.some(k=>{const v=numVal(k);if(v===null)return String(k).trim()===t;
     if(Math.abs(s-v)<=1e-9*Math.max(1,Math.abs(v)))return true;
     return d>=3&&!t.includes('/')&&Math.abs(s-v)<Math.pow(10,-d)*1.0000001;});
 }
@@ -502,8 +504,9 @@ function saveLast(){ save('last',LAST); }
 /* retro-grade attempts whose answer key arrived later */
 function regrade(){
   let ch=false;
-  PR.hist.forEach(h=>{ if(h.c===null){const q=BY[h.id]; if(q&&q.a){h.c=grade(q,h.pick); ch=true;
-      if(h.c){PR.mastered[h.id]=h.ts;delete PR.wrong[h.id];} else if(!PR.mastered[h.id]){PR.wrong[h.id]={ts:h.ts,pick:h.pick};} }}});
+  PR.hist.forEach(h=>{ if(h.c!==null)return; const q=BY[h.id]; if(!(q&&q.a&&h.pick))return; const c=grade(q,h.pick); if(c===null)return;
+      h.c=c; ch=true;
+      if(c){PR.mastered[h.id]=h.ts;delete PR.wrong[h.id];} else if(!PR.mastered[h.id]){PR.wrong[h.id]={ts:h.ts,pick:h.pick};} });
   if(ch)saveP();
 }
 regrade();
@@ -542,8 +545,10 @@ function removedEntry(id){const m=PR.removed||{};if(m[id])return m[id];if(m[Stri
 function isRemoved(id){return !!removedEntry(id);}
 function removedIds(){const seen=new Set();return Object.keys(PR.removed||{}).map(canonId).filter(id=>{if(!BY[id]||seen.has(String(id)))return false;seen.add(String(id));return true;}).sort((a,b)=>((removedEntry(b)||{}).ts||0)-((removedEntry(a)||{}).ts||0));}
 function setRemoved(id,on){if(!PR.removed)PR.removed={};id=canonId(id);if(on)PR.removed[id]={ts:Date.now()};else{delete PR.removed[id];delete PR.removed[String(id)];}saveP();}
-function liveItems(set){return (set.items||[]).filter(it=>!it.removed);}
-function nextLiveIdx(set,from,dir){const items=set.items||[];if(dir>0){for(let i=from+1;i<items.length;i++)if(!items[i].removed)return i;}else{for(let i=from-1;i>=0;i--)if(!items[i].removed)return i;}return -1;}
+function isLive(it){return !!(it&&!it.removed&&BY[it.id]);}
+function liveItems(set){return (set.items||[]).filter(isLive);}
+function nextLiveIdx(set,from,dir){const items=set.items||[];if(dir>0){for(let i=from+1;i<items.length;i++)if(isLive(items[i]))return i;}else{for(let i=from-1;i>=0;i--)if(isLive(items[i]))return i;}return -1;}
+function firstLiveIdx(set,pref){const items=set.items||[];if(isLive(items[pref]))return pref;const n=nextLiveIdx(set,pref,1);if(n>=0)return n;const p=nextLiveIdx(set,pref,-1);return p>=0?p:Math.max(0,Math.min(pref||0,Math.max(0,items.length-1)));}
 let undoRemove=null;
 function undoLastRemove(){
   const u=undoRemove;undoRemove=null;if(!u)return;
@@ -653,7 +658,7 @@ function renderHome(){
   BANK.forEach(q=>{if(!PR.mastered[q.id]&&!isRemoved(q.id)&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||hasKey(q))&&(!ST.exonly||(hasEx(q)&&hasKey(q))))q.sk.forEach(x=>{cnt[x]=(cnt[x]||0)+1;});});
   let h='';
   DOMS.forEach(([d,sks])=>{
-    const have=sks.filter(s=>BANK.some(q=>q.sk.includes(s))); if(!have.length)return;
+    const have=sks; if(!have.length)return;
     h+='<div class="dom"><b>'+esc(d)+'</b><button data-dom="'+esc(d)+'">select all</button><button data-dom-none="'+esc(d)+'">none</button></div><div class="chips">';
     have.forEach(s=>{const n=cnt[s]||0;h+='<button class="chip'+(ST.skills.includes(s)?' on':'')+(n?'':' zero')+'" data-sk="'+esc(s)+'" aria-pressed="'+ST.skills.includes(s)+'">'+esc(s)+' <small>'+n+'</small></button>';});
     h+='</div>';});
@@ -745,7 +750,10 @@ $('mk-practice').onclick=()=>startMarked();
 /* ---------- QUIZ ---------- */
 let V=null;           // {set, idx, review, preview}
 let abcMode=false;
-function openSet(set,idx,review,preview){V={set,idx:Math.min(idx||0,set.items.length-1),review:!!review,preview:preview||false};show('quiz');renderQ();
+function openSet(set,idx,review,preview){
+  idx=Math.min(Math.max(0,idx||0),Math.max(0,(set.items||[]).length-1));
+  if(!review)idx=firstLiveIdx(set,idx);
+  V={set,idx,review:!!review,preview:preview||false};show('quiz');renderQ();
   if(isTimed(set)&&!review&&!set.ended&&remaining(set)<=0)endSet(true);}
 function curItem(){return V.set.items[V.idx];}
 function blockHTML(b){
@@ -768,14 +776,51 @@ function explainBlock(q,open){
 }
 function choiceNote(q,i){const L=LET[i];return (q.cn&&q.cn[L])?'<div class="cnote">'+esc(q.cn[L])+'</div>':'';}
 
+function renderMissing(it,keep){
+  const rev=!!(V&&V.review);
+  document.body.classList.toggle('reviewing',rev);
+  $('q-num').textContent=V.idx+1;
+  $('qt-title').textContent=rev?'Review · Unavailable':'SAT Math';
+  const timed=isTimed(V.set);
+  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview==='removed'?'Removed questions':V.preview?'Wrong-answers list':'Graded set'):(timed?'Timed set':'Practice set');
+  $('p-fig').innerHTML='<p class="sub" style="padding:24px 8px">This question is no longer in the bank.</p>';
+  $('q-meta').innerHTML='';
+  $('q-choices').innerHTML='';$('q-choices').classList.add('hidden');$('q-spr').classList.add('hidden');
+  const rb=$('q-review');if(rev){rb.innerHTML='<div class="sub">This question was removed from the bank, so it cannot be reviewed.</div>';rb.classList.remove('hidden');}else{rb.classList.add('hidden');rb.innerHTML='';}
+  $('q-mark').disabled=true;$('q-abc').classList.add('hidden');
+  $('q-remove').textContent='Remove';$('q-remove').classList.remove('restore');
+  const n=V.set.items.length;
+  $('b-navlbl').textContent='Question '+(V.idx+1)+' of '+n;
+  $('b-back').disabled=V.idx===0;
+  $('b-next').textContent='Next';
+  $('b-next').disabled=rev&&V.idx===n-1;
+  $('b-end').classList.toggle('hidden',rev);
+  $('b-end').textContent=(!rev&&timed)?'Submit':'End set';
+  $('b-results').classList.toggle('hidden',!rev);$('b-results').textContent=V.preview?'Back':'Results';
+  $('nav-end').textContent=(!rev&&timed)?'Submit':'End set';
+  $('nav-end').classList.toggle('hidden',rev);
+  $('t-calc').classList.toggle('hidden',false);
+  if(!keep){$('pane-passage').scrollTop=0;$('pane-question').scrollTop=0;$('qmain').scrollTop=0;}
+  applyClock();swStart();updSW();
+}
 function renderQ(keep){
-  const it=curItem(),q=BY[it.id];if(!q){return;}
+  const it=curItem();if(!it){return;}
+  const q=BY[it.id];
+  if(!q){
+    if(!V.review){
+      const j=firstLiveIdx(V.set,V.idx);
+      if(j!==V.idx&&isLive((V.set.items||[])[j])){V.idx=j;renderQ(keep);return;}
+    }
+    renderMissing(it,keep);return;
+  }
   const rev=V.review;
   document.body.classList.toggle('reviewing',rev);
   $('q-num').textContent=V.idx+1;
   $('qt-title').textContent=rev?'Review · '+q.sk[0]:'SAT Math';
   const timed=isTimed(V.set);
-  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview==='removed'?'Removed questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  $('p-fig').innerHTML='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';
+  $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview==='removed'?'Removed questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));
+  const figSrc=DATA+'img/'+q.img, figCur=$('p-fig').querySelector('img.qimg');
+  if(!figCur||figCur.getAttribute('src')!==figSrc){$('p-fig').innerHTML='<img class="fig qimg" src="'+figSrc+'" alt="Question image. Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button"><div class="zoomhint">Click image to enlarge</div>';}
   // meta
   let m='';
   if(ST.tags||rev){m='<span class="tag src">'+esc(q.tag)+'</span>'+q.sk.slice(0,3).map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+(q.df!=='Unrated'?'<span class="tag">'+q.df+'</span>':'')+(!q.a?'<span class="tag">Answer coming soon</span>':'')+(q.unc?'<span class="tag">unconfirmed key</span>':'');}
@@ -838,7 +883,7 @@ function renderQ(keep){
   applyClock();swStart();updSW();
   if(!rev){V.set===SET&&saveSet();}
 }
-$('spr-in').addEventListener('input',e=>{if(!V||V.review)return;const it=curItem(),q=BY[it.id];const v=e.target.value.trim();it.pick=v||null;
+$('spr-in').addEventListener('input',e=>{if(!V||V.review)return;const it=curItem(),q=it&&BY[it.id];if(!q)return;const v=e.target.value.trim();it.pick=v||null;
   if(q.ty==='none')document.querySelectorAll('#q-choices .choice.sel').forEach(c=>c.classList.remove('sel'));
   PR.seen[q.id]=1;saveSet();
   const rb=$('q-review');
@@ -848,32 +893,32 @@ $('spr-in').addEventListener('input',e=>{if(!V||V.review)return;const it=curItem
 /* choices */
 $('q-choices').addEventListener('click',e=>{
   if(V.review)return;
-  const it=curItem(),q=BY[it.id];
+  const it=curItem(),q=it&&BY[it.id];if(!q)return;
   const xb=e.target.closest('[data-xo]');if(xb){setXo(q.id,+xb.dataset.xo,true);return;}
   const ub=e.target.closest('[data-undo]');if(ub){setXo(q.id,+ub.dataset.undo,false);return;}
   const ch=e.target.closest('.choice');if(!ch)return;
   pick(+ch.dataset.i);
 });
 $('q-choices').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('choice')){e.preventDefault();if(!V.review)pick(+e.target.dataset.i);}});
-function pick(i){const it=curItem();if(V.review)return;it.pick=(it.pick===LET[i])?null:LET[i];const q=BY[it.id];
+function pick(i){const it=curItem();if(!it||V.review)return;it.pick=(it.pick===LET[i])?null:LET[i];const q=BY[it.id];if(!q)return;
   const xo=PR.xo[q.id];if(xo&&xo[i]&&it.pick){xo[i]=false;saveP();}
-  PR.seen[q.id]=1;saveP();saveSet();renderQ(true);}
+  PR.seen[q.id]=1;saveP();renderQ(true);}
 function setXo(id,i,v){const a=PR.xo[id]||(PR.xo[id]=[false,false,false,false]);a[i]=v;if(!a.some(Boolean))delete PR.xo[id];saveP();
-  const it=curItem();if(v&&it.pick===LET[i]){it.pick=null;saveSet();}
+  const it=curItem();if(v&&it&&it.pick===LET[i]){it.pick=null;}
   renderQ(true);}
 $('q-abc').onclick=()=>{abcMode=!abcMode;ST.abc=abcMode;saveS();$('qmain').classList.toggle('abcmode',abcMode&&!V.review);$('q-abc').classList.toggle('on',abcMode);$('q-abc').setAttribute('aria-pressed',abcMode);};
-$('q-mark').onclick=()=>{const it=curItem();const on=!flagged(it);it.flag=on;setMarked(it.id,on);if(!V.review)saveSet();else if(V.set===LAST)saveLast();renderQ(true);};
+$('q-mark').onclick=()=>{const it=curItem();if(!it)return;const on=!flagged(it);it.flag=on;setMarked(it.id,on);if(V.review&&V.set===LAST)saveLast();renderQ(true);};
 $('q-remove').onclick=()=>removeCurrent();
 /* navigation */
-function go(i){swFlush();V.idx=i;renderQ();}
+function go(i){swFlush(false);V.idx=i;renderQ();}
 $('b-back').onclick=()=>{
-  if(!V.review&&(isTimed(V.set)||V.set.mode==='marked')){const i=nextLiveIdx(V.set,V.idx,-1);if(i>=0)go(i);return;}
-  if(V.idx>0)go(V.idx-1);
+  if(V.review){if(V.idx>0)go(V.idx-1);return;}
+  const i=nextLiveIdx(V.set,V.idx,-1);if(i>=0)go(i);
 };
 $('b-next').onclick=()=>{
   if(V.review){if(V.idx<V.set.items.length-1)go(V.idx+1);return;}
-  if(isTimed(V.set)||V.set.mode==='marked'){const i=nextLiveIdx(V.set,V.idx,1);if(i>=0)go(i);return;}
-  if(V.idx<V.set.items.length-1){go(V.idx+1);return;}
+  const i=nextLiveIdx(V.set,V.idx,1);if(i>=0){go(i);return;}
+  if(isTimed(V.set)||V.set.mode==='marked')return;
   const id=pickNext(V.set);
   if(id==null){toast(V.set.mode==='wrong'?'No more wrong answers to practise — press End set.':'No more questions match your filters — press End set.');return;}
   swFlush();V.set.items.push({id,pick:null,flag:isMarked(id),t:0});V.idx=V.set.items.length-1;saveSet();renderQ();
@@ -895,15 +940,17 @@ $('nav-end').onclick=()=>{$('nav-modal').classList.remove('open');endSet();};
 
 /* ---------- stopwatch (per question, untimed practice) ---------- */
 let swT0=null;
-function swStart(){swFlush();if(V&&!V.review&&cur==='quiz'&&!document.hidden)swT0=performance.now();}
-function swFlush(){if(swT0!=null&&V&&!V.review){const it=V.set.items[V.idx];if(it)it.t=(it.t||0)+(performance.now()-swT0)/1000;swT0=null;if(V.set===SET)saveSet();}else swT0=null;}
+function swStart(){swFlush(false);if(V&&!V.review&&cur==='quiz'&&!document.hidden)swT0=performance.now();}
+function swFlush(persist){if(swT0!=null&&V&&!V.review){const it=V.set.items[V.idx];if(it)it.t=(it.t||0)+(performance.now()-swT0)/1000;swT0=null;if(persist!==false&&V.set===SET)saveSet();}else swT0=null;}
 function updSW(){
   if(!V||cur!=='quiz')return;
   if(isTimed(V.set)&&!V.review){
     const left=remaining(V.set);
-    $('sw').textContent=fmt(left);
-    $('sw').classList.toggle('warn',left<=5*60&&left>60);
-    $('sw').classList.toggle('low',left<=60);
+    const label=fmt(left);
+    if($('sw').textContent!==label)$('sw').textContent=label;
+    const warn=left<=5*60&&left>60, low=left<=60;
+    if(warn!==$('sw').classList.contains('warn'))$('sw').classList.toggle('warn',warn);
+    if(low!==$('sw').classList.contains('low'))$('sw').classList.toggle('low',low);
     if(left<=0&&SET&&V.set===SET&&!SET.ended)endSet(true);
     return;
   }
@@ -936,9 +983,10 @@ async function endSet(auto){
     toast('Time is up — your set was submitted.');
   }
   grading=true;
+  try{
   swFlush();
   const ts=Date.now();
-  set.items.forEach(it=>{if(it.removed)return;const q=BY[it.id];PR.seen[q.id]=1;
+  set.items.forEach(it=>{if(it.removed)return;const q=BY[it.id];if(!q)return;PR.seen[q.id]=1;
     if(!it.pick)return;
     const c=grade(q,it.pick);
     PR.hist.push({id:q.id,sk:q.sk,dm:q.dm,src:q.src,df:q.df,pick:it.pick,c:c,t:Math.round(it.t||0),ts:ts,set:set.id});
@@ -949,17 +997,18 @@ async function endSet(auto){
   if(timed)set.used=Math.min(set.limit||TIMED_SEC,Math.max(0,(ts-(set.startAt||ts))/1000));
   LAST=JSON.parse(JSON.stringify(set));SET=null;V=null;
   saveP();saveLast();saveSet();
-  grading=false;
   showResults(LAST);
+  }catch(err){toast('Could not grade this set'+(err&&err.message?': '+err.message:'')+'.');}
+  finally{grading=false;}
 }
-function verdict(it){if(it.removed)return 'rm';const q=BY[it.id];if(!it.pick)return 'skip';if(!q.a)return 'pend';return grade(q,it.pick)?'ok':'bad';}
+function verdict(it){if(it.removed)return 'rm';const q=BY[it.id];if(!q)return 'gone';if(!it.pick)return 'skip';if(!q.a)return 'pend';return grade(q,it.pick)?'ok':'bad';}
 function showResults(set){
   const rows=set.items.map((it,i)=>({it,i,q:BY[it.id],v:verdict(it)}));
   const n=k=>rows.filter(r=>r.v===k).length;
   const graded=n('ok')+n('bad');
   const times=rows.filter(r=>r.it.t>0&&r.it.pick).map(r=>r.it.t);
   const avg=times.length?times.reduce((a,b)=>a+b,0)/times.length:0;
-  const timed=isTimed(set),nQ=set.items.filter(it=>!it.removed).length;
+  const timed=isTimed(set),nQ=set.items.filter(it=>!it.removed&&BY[it.id]).length;
   let h;
   if(timed){const used=set.used!=null?set.used:null;h='<h1>Timed set results</h1><p class="sub"><b>'+n('ok')+' / '+nQ+'</b> · Time used: '+(used!=null?fmt(used):'—')+(set.limit?' / '+fmt(set.limit):'')+(n('skip')?' · '+n('skip')+' blank':'')+(n('rm')?' · '+n('rm')+' removed':'')+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';}
   else h='<h1>Set results</h1><p class="sub">'+nQ+' questions'+(n('rm')?' · '+n('rm')+' removed':'')+' · '+n('skip')+' skipped'+(n('pend')?' · '+n('pend')+' waiting for an answer key':'')+'</p>';
@@ -967,6 +1016,7 @@ function showResults(set){
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px"><button class="btn primary" id="r-new">New set</button>'+(n('bad')?'<button class="btn" id="r-wrong">Practise wrong answers</button>':'')+'<button class="btn" id="r-first">Review from question 1</button></div>';
   h+='<div class="card" style="padding:6px 8px"><table class="t"><thead><tr><th>#</th><th>Skill</th><th class="hide-sm">Source tag</th><th>Your answer</th><th>Correct</th><th>Time</th><th></th></tr></thead><tbody>';
   rows.forEach(r=>{const q=r.q;
+    if(!q){h+='<tr class="click" data-rev="'+r.i+'" tabindex="0"><td>'+(r.i+1)+'</td><td class="sub">Question unavailable</td><td class="hide-sm">—</td><td>'+esc(r.it&&r.it.pick||'—')+'</td><td>—</td><td>'+(r.it&&r.it.t?fmt(r.it.t):'—')+'</td><td><span class="sub">Unavailable</span></td></tr>';return;}
     const corr=q.a?'<b>'+esc(q.ad||q.a)+'</b>':'<span class="pillwarn">Answer coming soon</span>';
     const res={ok:'<span class="pillok">✓ Correct</span>',bad:'<span class="pillbad">✗ Wrong</span>',skip:'<span class="sub">'+(timed?'Blank':'Skipped')+'</span>',rm:'<span class="sub">Removed</span>',pend:'<span class="pillwarn">Pending</span>'}[r.v];
     h+='<tr class="click" data-rev="'+r.i+'" tabindex="0"><td>'+(r.i+1)+(r.it.flag?' <span style="color:#d93025" title="Marked for review">⚑</span>':'')+'</td><td>'+esc(q.sk.join(', '))+(q.unc?' <span class="pillwarn" title="unconfirmed key">(unconfirmed key)</span>':'')+'</td><td class="hide-sm">'+esc(q.tag)+'</td><td>'+esc(r.it.removed?'—':(r.it.pick||'—'))+'</td><td>'+(r.it.removed?'—':corr)+'</td><td>'+(r.it.t?fmt(r.it.t):'—')+'</td><td>'+res+'</td></tr>';});
@@ -1054,7 +1104,7 @@ function annList(){return [];}
 /* ---------- Desmos calculator (only external dependency, loaded on demand) ---------- */
 let calcObj=null,calcLoading=false;
 const DESMOS='https://www.desmos.com/api/v1.11/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6';
-function initCalc(){const host=$('calc-host');host.style.display='block';host.style.padding='0';host.innerHTML='';try{const fine=window.matchMedia('(pointer: fine)').matches;calcObj=window.Desmos.GraphingCalculator(host,{expressions:true,expressionsCollapsed:false,keypad:!fine,regressionTemplates:true});}catch(e){calcFail();}}
+function initCalc(){const host=$('calc-host');host.style.display='block';host.style.padding='0';host.style.overflow='hidden';host.innerHTML='';try{const fine=window.matchMedia('(pointer: fine)').matches;calcObj=window.Desmos.GraphingCalculator(host,{autosize:false,expressions:true,expressionsCollapsed:false,keypad:!fine,regressionTemplates:true});const root=host.firstElementChild;if(root){root.style.position='absolute';root.style.left='0';root.style.top='0';root.style.width='100%';root.style.height='100%';}requestAnimationFrame(()=>{try{calcObj&&calcObj.resize();}catch(e){}});}catch(e){calcFail();}}
 function calcFail(){calcLoading=false;const host=$('calc-host');host.style.display='flex';host.style.padding='16px';host.innerHTML='<div><p><b>The calculator needs an internet connection.</b></p><p style="margin:8px 0">Everything else works offline.</p><button class="btn" id="calc-retry">Try again</button></div>';$('calc-retry').onclick=loadCalc;}
 function loadCalc(){
   if(window.Desmos){if(!calcObj)initCalc();return;}
@@ -1093,7 +1143,7 @@ function closeZoom(){const z=$('zoom-lb');if(z)z.classList.remove('open');}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('zoom-lb')&&$('zoom-lb').classList.contains('open')){closeZoom();e.preventDefault();e.stopPropagation();}},true);
 $('p-fig').addEventListener('click',e=>{const img=e.target.closest('img.qimg,img.fig');if(!img)return;openZoom(img.currentSrc||img.src,img.alt);});
 $('p-fig').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('img.qimg,img.fig')){e.preventDefault();e.target.click();}});
-$('t-orig').onclick=()=>{const q=BY[curItem().id];
+$('t-orig').onclick=()=>{const it=curItem(),q=it&&BY[it.id];if(!q)return;
   if(q.img)openZoom(DATA+'img/'+q.img,'Question image');
   else{$('orig-body').innerHTML='<p class="sub" style="text-align:center;margin:20px">This question was typed in directly, so there is no original image.</p>';$('orig-modal').classList.add('open');}};
 function renderSettings(){
@@ -1131,14 +1181,20 @@ function renderSettings(){
   let w=DEF, on=false, raf=0;
   try{const v=+localStorage.getItem(KEY); if(v>=25&&v<=75)w=v;}catch(e){}
   const stacked=()=>window.matchMedia('(max-width:820px)').matches;
-  function resizeCalc(){ if(calcObj&&calcObj.resize)try{calcObj.resize();}catch(e){} }
+  function resizeCalc(){
+    if(!calcObj||!calcObj.resize||!p.classList.contains('open'))return;
+    const host=$('calc-host'); if(!host)return;
+    const cw=host.clientWidth|0, ch=host.clientHeight|0;
+    if(cw<2||ch<2||(resizeCalc.w===cw&&resizeCalc.h===ch))return;
+    resizeCalc.w=cw; resizeCalc.h=ch;
+    try{calcObj.resize();}catch(e){}
+  }
   function apply(pct,doSave){
     if(stacked()){
       w=Math.max(25,Math.min(75,pct));
-      p.style.flexBasis=''; p.style.minWidth=''; p.style.maxWidth='';
-    }else{
+      if(p.style.flexBasis||p.style.minWidth||p.style.maxWidth){p.style.flex='';p.style.flexBasis='';p.style.minWidth='';p.style.maxWidth='';resizeCalc.w=resizeCalc.h=0;}
+    }else if(p.classList.contains('open')||on){
       const qw=q.getBoundingClientRect().width;
-      p.style.maxWidth='';
       if(qw>=100){
         const reserve=480+8;
         const maxPx=Math.max(260,qw-reserve);
@@ -1146,12 +1202,13 @@ function renderSettings(){
         const minPct=Math.max(15,100*minPx/qw);
         const maxPct=Math.min(75,100*maxPx/qw);
         w=Math.max(minPct,Math.min(maxPct,pct));
-        p.style.flexBasis=w+'%';
-        p.style.minWidth=minPx+'px';
-        p.style.maxWidth=maxPx+'px';
+        const px=Math.round(Math.max(minPx,Math.min(maxPx,qw*w/100)));
+        const basis=px+'px';
+        if(p.style.flexBasis!==basis){p.style.flex='0 0 '+basis;p.style.flexBasis=basis;p.style.minWidth=Math.round(minPx)+'px';p.style.maxWidth=Math.round(maxPx)+'px';resizeCalc.w=resizeCalc.h=0;}
       }
     }
     if(doSave){try{localStorage.setItem(KEY,String(Math.round(w)));}catch(e){}}
+    if(!p.classList.contains('open'))return;
     if(raf)cancelAnimationFrame(raf);
     raf=requestAnimationFrame(resizeCalc);
   }
@@ -1335,7 +1392,7 @@ applyTheme();renderHome();
 if(SET&&SET.ended){SET=null;saveSet();}
 syncInit();
 window.addEventListener('resize',()=>applyTheme());
-window.__bb={grade,BANK,BY,get PR(){return PR;},get SET(){return SET;},get LAST(){return LAST;},get ST(){return ST;},get V(){return V;},LET,isRemoved,removedIds,setRemoved,removeCurrent,undoLastRemove};
+window.__bb={grade,BANK,BY,get PR(){return PR;},get SET(){return SET;},get LAST(){return LAST;},get ST(){return ST;},get V(){return V;},LET,isRemoved,isLive,firstLiveIdx,removedIds,setRemoved,removeCurrent,undoLastRemove,endSet,openSet,startTimed,renderHome,showResults};
 })();
 </script>
 </body>
